@@ -20,6 +20,8 @@ export interface Result {
 
 export interface FunnelOptions {
   launches: Launch[];
+  /** Looks up an address for launches that don't come with one. */
+  findContact?: (url: string) => Promise<string | undefined>;
   scan: (url: string) => Promise<ScanReport>;
   reportLink: (report: ScanReport) => Promise<string>;
   send: SendFn;
@@ -44,13 +46,14 @@ export async function runFunnel(options: FunnelOptions): Promise<Result[]> {
 
 async function processLaunch(launch: Launch, options: FunnelOptions): Promise<Outcome> {
   const { ledger } = options;
-  const to = launch.contactEmail;
 
-  // Cheap checks first: never scan a site we aren't going to email about.
+  // Cheap checks first: never visit or scan a site we aren't going to email about.
+  if (ledger.hasContactedSite(launch.url)) return "already contacted";
+  if (ledger.sentInLastHour() >= options.maxPerHour) return "hourly cap reached";
+  const to = launch.contactEmail ?? (await options.findContact?.(launch.url));
   if (!to) return "no contact";
   if (ledger.hasOptedOut(to)) return "opted out";
-  if (ledger.hasContacted(to, launch.url)) return "already contacted";
-  if (ledger.sentInLastHour() >= options.maxPerHour) return "hourly cap reached";
+  if (ledger.hasContacted(to)) return "already contacted";
 
   const report = await options.scan(launch.url);
   if (report.summary.totalFindings === 0) return "no findings";

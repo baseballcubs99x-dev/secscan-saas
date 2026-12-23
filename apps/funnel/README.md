@@ -16,7 +16,8 @@ categories (same as the free-tier teaser `apps/web` shows).
 - [x] `src/sources/productHunt.ts` — launches from the last 24 hours, via the
       public API (not connected yet, see "Going live")
 - [ ] `src/sources/indieHackers.ts` — same, for IH
-- [ ] `src/contact.ts` — find a contact email from the launch's own site
+- [x] `src/contact.ts` — find a contact email from the launch's own site (not
+      connected yet, see "Going live")
 - [x] `src/email.ts` — render the "we found N issues" email from a
       `ScanReport` teaser
 - [x] `src/send.ts` — send via Resend, rate-limited, deduped (not wired up yet)
@@ -43,8 +44,8 @@ Everything to swap is in `src/index.ts`:
 - [ ] Get Product Hunt's permission. Their
       [API docs](https://www.producthunt.com/v2/docs) don't allow commercial
       use without it: hello@producthunt.com. Then set `PRODUCT_HUNT_TOKEN`
-- [ ] `launches`: the real sources, with `contactEmail` filled in by
-      `src/contact.ts`
+- [ ] `launches`: the real sources
+- [ ] `findContact`: `findContact` from `src/contact.ts`
 - [ ] `scan`: `runScan` from `@secscan/scanner`. Agree on a passive mode with
       Jaden first, so we don't probe sites whose owners haven't opted in
 - [ ] `reportLink`: save the scan in `apps/web` and link to its real id
