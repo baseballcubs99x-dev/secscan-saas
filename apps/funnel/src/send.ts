@@ -39,8 +39,12 @@ export class Ledger {
     return this.optedOut.includes(normalizeEmail(email));
   }
 
-  hasContacted(email: string, url: string) {
-    return this.sent.some((r) => r.email === normalizeEmail(email) || r.host === hostOf(url));
+  hasContacted(email: string) {
+    return this.sent.some((r) => r.email === normalizeEmail(email));
+  }
+
+  hasContactedSite(url: string) {
+    return this.sent.some((r) => r.host === hostOf(url));
   }
 
   sentInLastHour(now = Date.now()) {

@@ -71,6 +71,18 @@ test("hourly cap holds launches back, and frees up after an hour", async () => {
   assert.equal(options.ledger.sentInLastHour(Date.now() + 61 * 60 * 1000), 0);
 });
 
+test("looks up missing contacts, but not for sites it won't email", async () => {
+  const lookedUp: string[] = [];
+  const launch = { name: "App", url: "https://app.example" };
+  const { options, sent } = setup({
+    launches: [launch, launch, { name: "None", url: "https://none.example" }],
+    findContact: async (url) => (lookedUp.push(url), url === launch.url ? "hi@app.example" : undefined),
+  });
+  assert.deepEqual(await outcomes(options), ["emailed", "already contacted", "no contact"]);
+  assert.equal(sent[0].to, "hi@app.example");
+  assert.deepEqual(lookedUp, [launch.url, "https://none.example"]);
+});
+
 test("history and opt-outs survive a restart", async () => {
   const path = tempLedger();
   await runFunnel(setup({ ledger: new Ledger(path) }).options);
@@ -105,7 +117,7 @@ test("a refused send can be retried, an unclear one can't, and the run continues
       },
     });
     assert.deepEqual(await outcomes(options), ["failed", "emailed"]);
-    assert.equal(options.ledger.hasContacted("founder@example.com", "https://example-launch.app"), contacted);
+    assert.equal(options.ledger.hasContacted("founder@example.com"), contacted);
   }
 });
 
