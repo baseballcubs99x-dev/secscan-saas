@@ -1,0 +1,96 @@
+import { notFound } from "next/navigation";
+import { getScan } from "../../../lib/store";
+import { toTeaser } from "@secscan/shared/types";
+import UnlockButton from "./UnlockButton";
+
+const severityColor: Record<string, string> = {
+  critical: "#ff4d4f",
+  high: "#ff8c42",
+  medium: "#ffc542",
+  low: "#8ab4f8",
+};
+
+export default function ScanResultsPage({ params }: { params: { id: string } }) {
+  const record = getScan(params.id);
+  if (!record) return notFound();
+
+  const { report, unlocked } = record;
+  const teaser = toTeaser(report);
+
+  return (
+    <main style={{ maxWidth: 720, margin: "60px auto", fontFamily: "sans-serif" }}>
+      <p style={{ opacity: 0.6, marginBottom: 4 }}>Scan results for</p>
+      <h1 style={{ marginTop: 0, wordBreak: "break-all" }}>{report.url}</h1>
+
+      <div
+        style={{
+          padding: 20,
+          border: "1px solid #2a2d35",
+          borderRadius: 12,
+          marginTop: 24,
+        }}
+      >
+        <h2 style={{ marginTop: 0 }}>
+          {teaser.summary.totalFindings} issue
+          {teaser.summary.totalFindings === 1 ? "" : "s"} found
+        </h2>
+        <p style={{ opacity: 0.8 }}>
+          Highest severity:{" "}
+          <strong style={{ color: severityColor[teaser.summary.highestSeverity ?? ""] }}>
+            {teaser.summary.highestSeverity ?? "none"}
+          </strong>
+        </p>
+        <ul>
+          {Object.entries(teaser.summary.categoryCounts)
+            .filter(([, count]) => count > 0)
+            .map(([category, count]) => (
+              <li key={category}>
+                {category.replace(/_/g, " ")}: {count}
+              </li>
+            ))}
+        </ul>
+      </div>
+
+      <div style={{ marginTop: 24 }}>
+        {report.findings.map((finding) => (
+          <div
+            key={finding.id}
+            style={{
+              padding: 16,
+              border: "1px solid #2a2d35",
+              borderRadius: 8,
+              marginBottom: 12,
+              filter: unlocked ? "none" : "blur(6px)",
+              userSelect: unlocked ? "auto" : "none",
+              pointerEvents: unlocked ? "auto" : "none",
+            }}
+          >
+            <strong style={{ color: severityColor[finding.severity] }}>
+              [{finding.severity.toUpperCase()}]
+            </strong>{" "}
+            {finding.title}
+            {unlocked && (
+              <>
+                <p style={{ opacity: 0.8, marginTop: 8 }}>{finding.detail}</p>
+                <pre
+                  style={{
+                    background: "#161922",
+                    padding: 12,
+                    borderRadius: 6,
+                    whiteSpace: "pre-wrap",
+                  }}
+                >
+                  {finding.fixPrompt}
+                </pre>
+              </>
+            )}
+          </div>
+        ))}
+      </div>
+
+      {!unlocked && report.findings.length > 0 && (
+        <UnlockButton scanId={params.id} />
+      )}
+    </main>
+  );
+}

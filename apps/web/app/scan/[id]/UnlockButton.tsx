@@ -1,0 +1,44 @@
+"use client";
+
+import { useState } from "react";
+import { useRouter } from "next/navigation";
+
+export default function UnlockButton({ scanId }: { scanId: string }) {
+  const router = useRouter();
+  const [loading, setLoading] = useState(false);
+
+  async function unlock() {
+    setLoading(true);
+    const res = await fetch("/api/checkout", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ id: scanId }),
+    });
+    const data = await res.json();
+    setLoading(false);
+    if (data.redirectUrl) {
+      router.push(data.redirectUrl);
+      router.refresh();
+    } else if (data.error) {
+      alert(data.error);
+    }
+  }
+
+  return (
+    <button
+      onClick={unlock}
+      disabled={loading}
+      style={{
+        padding: "14px 28px",
+        fontSize: 16,
+        background: "#4c7cf2",
+        color: "white",
+        border: "none",
+        borderRadius: 8,
+        cursor: "pointer",
+      }}
+    >
+      {loading ? "Unlocking..." : "Unlock full report — $29"}
+    </button>
+  );
+}
