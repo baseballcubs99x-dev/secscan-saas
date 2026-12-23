@@ -13,16 +13,44 @@ categories (same as the free-tier teaser `apps/web` shows).
 
 ## Pieces to build (see TASKS.md)
 
-- [ ] `src/sources/productHunt.ts` — pull today's launches (public API/page)
+- [x] `src/sources/productHunt.ts` — launches from the last 24 hours, via the
+      public API (not connected yet, see "Going live")
 - [ ] `src/sources/indieHackers.ts` — same, for IH
-- [ ] `src/contact.ts` — find a contact email from the launch's own site
-- [ ] `src/email.ts` — render the "we found N issues" email from a
+- [x] `src/contact.ts` — find a contact email from the launch's own site (not
+      connected yet, see "Going live")
+- [x] `src/email.ts` — render the "we found N issues" email from a
       `ScanReport` teaser
-- [ ] `src/send.ts` — queue + send via Resend, rate-limited, deduped
-- [ ] `src/index.ts` — glue: sources → `runScan` → email → send
+- [x] `src/send.ts` — send via Resend, rate-limited, deduped (not wired up yet)
+- [x] `src/pipeline.ts` + `src/index.ts` — glue: launches → scan → email →
+      send (dry run on sample data for now)
 
 ## Run it
 
 ```bash
 npm run dev --workspace=apps/funnel
 ```
+
+This is a **dry run**: sample launches, the shared mock report, and emails
+printed to the terminal. It makes no network requests and can't send anything.
+
+```bash
+npm test --workspace=apps/funnel
+```
+
+## Going live
+
+Everything to swap is in `src/index.ts`:
+
+- [ ] Get Product Hunt's permission. Their
+      [API docs](https://www.producthunt.com/v2/docs) don't allow commercial
+      use without it: hello@producthunt.com. Then set `PRODUCT_HUNT_TOKEN`
+- [ ] `launches`: the real sources
+- [ ] `findContact`: `findContact` from `src/contact.ts`
+- [ ] `scan`: `runScan` from `@secscan/scanner`. Agree on a passive mode with
+      Jaden first, so we don't probe sites whose owners haven't opted in
+- [ ] `reportLink`: save the scan in `apps/web` and link to its real id
+- [ ] `ledger`: `new Ledger(".data/ledger.json")`, so nobody is emailed twice
+      across runs. It holds email addresses and is gitignored
+- [ ] `send`: `resendSender(new Resend(key), from)`
+- [ ] Set `FUNNEL_POSTAL_ADDRESS`, and call `ledger.optOut(email)` for anyone
+      who replies "unsubscribe"
