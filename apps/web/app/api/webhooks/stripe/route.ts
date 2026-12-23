@@ -2,8 +2,16 @@ import type Stripe from "stripe";
 import { NextResponse } from "next/server";
 import { unlockScan } from "../../../../lib/store";
 import { getStripe } from "../../../../lib/stripe";
+import { upsertSubscription } from "../../../../lib/subscriptions";
 
-export async function POST(request: Request) {
+export interface StripeWebhookDeps {
+  /** Overridable so tests don't make a real Stripe API call. */
+  retrieveSubscription?: (stripe: Stripe, id: string) => Promise<Stripe.Subscription>;
+}
+
+export async function POST(request: Request, deps: StripeWebhookDeps = {}) {
+  const retrieveSubscription =
+    deps.retrieveSubscription ?? ((stripe, id) => stripe.subscriptions.retrieve(id));
   const secret = process.env.STRIPE_WEBHOOK_SECRET;
   const stripe = getStripe();
   if (!secret || !stripe) {
@@ -43,6 +51,41 @@ export async function POST(request: Request) {
         // this payment as fulfilled while the scan stays locked forever.
         return NextResponse.json({ error: `unlockScan failed for ${scanId}` }, { status: 500 });
       }
+    }
+  }
+
+  if (
+    event.type === "customer.subscription.created" ||
+    event.type === "customer.subscription.updated" ||
+    event.type === "customer.subscription.deleted"
+  ) {
+    const eventSubscription = event.data.object as Stripe.Subscription;
+    // Set on the Subscription object by checkout's subscription_data.metadata
+    // (see app/api/checkout/route.ts) — it survives renewals and status
+    // changes, so every one of these events carries it, not just the first.
+    const userId = eventSubscription.metadata?.userId;
+    if (userId) {
+      // Stripe doesn't guarantee webhook delivery order: a "created" event
+      // delayed behind a later "deleted" one would otherwise reactivate an
+      // already-cancelled subscription if we trusted each event's own
+      // payload. Fetch the subscription's current status from Stripe
+      // instead, so whichever event arrives last, the stored status always
+      // reflects what's true now. A cancelled subscription still has a
+      // retrievable record on Stripe's side, so this works for "deleted"
+      // too; only fall back to the event's own object if the fetch itself
+      // fails.
+      let current: Stripe.Subscription;
+      try {
+        current = await retrieveSubscription(stripe, eventSubscription.id);
+      } catch {
+        current = eventSubscription;
+      }
+      await upsertSubscription({
+        userId,
+        stripeCustomerId: typeof current.customer === "string" ? current.customer : current.customer.id,
+        stripeSubscriptionId: current.id,
+        status: current.status,
+      });
     }
   }
 

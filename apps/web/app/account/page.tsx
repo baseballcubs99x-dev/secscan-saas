@@ -142,6 +142,7 @@ function ScanHistory({ session }: { session: Session }) {
   const supabase = getSupabaseBrowser()!;
   const [scans, setScans] = useState<ScanSummary[] | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [subscriptionActive, setSubscriptionActive] = useState(false);
 
   useEffect(() => {
     fetch("/api/account/scans", {
@@ -153,6 +154,16 @@ function ScanHistory({ session }: { session: Session }) {
         else setScans(data.scans);
       });
   }, [session]);
+
+  function reloadScans() {
+    fetch("/api/account/scans", {
+      headers: { Authorization: `Bearer ${session.access_token}` },
+    })
+      .then((res) => res.json())
+      .then((data) => {
+        if (!data.error) setScans(data.scans);
+      });
+  }
 
   return (
     <div>
@@ -167,6 +178,8 @@ function ScanHistory({ session }: { session: Session }) {
         </button>
       </p>
 
+      <Subscription session={session} onStatus={setSubscriptionActive} />
+
       <h2>Scan history</h2>
       {error && <p style={{ color: "#ff4d4f" }}>{error}</p>}
       {scans === null && !error && <p style={{ opacity: 0.6 }}>Loading…</p>}
@@ -176,37 +189,176 @@ function ScanHistory({ session }: { session: Session }) {
         </p>
       )}
       {scans?.map((scan) => (
-        <Link
+        <ScanCard
           key={scan.id}
-          href={`/scan/${scan.id}`}
-          className="scan-card"
-          style={{
-            display: "block",
-            padding: 16,
-            border: "1px solid #2a2d35",
-            borderRadius: 8,
-            marginBottom: 12,
-            color: "inherit",
-            textDecoration: "none",
-          }}
-        >
-          <div style={{ wordBreak: "break-all" }}>{scan.url}</div>
-          <div style={{ opacity: 0.7, fontSize: 14, marginTop: 4 }}>
-            {new Date(scan.createdAt).toLocaleString()} · {scan.totalFindings} issue
-            {scan.totalFindings === 1 ? "" : "s"}
-            {scan.highestSeverity && (
-              <>
-                {" "}
-                ·{" "}
-                <span style={{ color: severityColor[scan.highestSeverity] }}>
-                  {scan.highestSeverity}
-                </span>
-              </>
-            )}
-            {!scan.unlocked && " · locked"}
-          </div>
-        </Link>
+          scan={scan}
+          session={session}
+          canRescan={subscriptionActive}
+          onRescanned={reloadScans}
+        />
       ))}
+    </div>
+  );
+}
+
+function Subscription({
+  session,
+  onStatus,
+}: {
+  session: Session;
+  onStatus: (active: boolean) => void;
+}) {
+  const [status, setStatus] = useState<string | null>(null);
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    fetch("/api/account/subscription", {
+      headers: { Authorization: `Bearer ${session.access_token}` },
+    })
+      .then((res) => res.json())
+      .then((data) => {
+        if (data.error) setError(data.error);
+        else {
+          setStatus(data.status);
+          onStatus(data.active);
+        }
+      });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [session]);
+
+  async function subscribe() {
+    setLoading(true);
+    const res = await fetch("/api/checkout", {
+      method: "POST",
+      headers: { "Content-Type": "application/json", Authorization: `Bearer ${session.access_token}` },
+      body: JSON.stringify({ plan: "monthly" }),
+    });
+    const data = await res.json();
+    setLoading(false);
+    if (data.url) window.location.assign(data.url);
+    else if (data.devMode) {
+      setStatus("active");
+      onStatus(true);
+    } else if (data.error) setError(data.error);
+  }
+
+  async function manageBilling() {
+    setLoading(true);
+    const res = await fetch("/api/billing-portal", {
+      method: "POST",
+      headers: { Authorization: `Bearer ${session.access_token}` },
+    });
+    const data = await res.json();
+    setLoading(false);
+    if (data.url) window.location.assign(data.url);
+    else if (data.error) setError(data.error);
+  }
+
+  const active = status === "active" || status === "trialing";
+
+  return (
+    <div
+      style={{
+        padding: 16,
+        border: "1px solid #2a2d35",
+        borderRadius: 8,
+        marginBottom: 24,
+      }}
+    >
+      <h2 style={{ marginTop: 0, fontSize: 16 }}>Re-scan subscription</h2>
+      {status === null && !error && <p style={{ opacity: 0.6, margin: 0 }}>Loading…</p>}
+      {error && <p style={{ color: "#ff4d4f", margin: 0 }}>{error}</p>}
+      {status !== null && active && (
+        <>
+          <p style={{ opacity: 0.8 }}>Active — you can re-scan any of your sites to pick up changes.</p>
+          <button onClick={manageBilling} disabled={loading} className="btn-link" style={linkButtonStyle}>
+            {loading ? "Opening…" : "Manage billing / cancel"}
+          </button>
+        </>
+      )}
+      {status !== null && !active && (
+        <>
+          <p style={{ opacity: 0.8 }}>
+            Subscribe for $19/mo to re-scan your sites on demand and catch what changed.
+          </p>
+          <button onClick={subscribe} disabled={loading} style={buttonStyle} className="btn-primary">
+            {loading ? "Starting…" : "Subscribe for $19/mo re-scans"}
+          </button>
+        </>
+      )}
+    </div>
+  );
+}
+
+function ScanCard({
+  scan,
+  session,
+  canRescan,
+  onRescanned,
+}: {
+  scan: ScanSummary;
+  session: Session;
+  canRescan: boolean;
+  onRescanned: () => void;
+}) {
+  const [rescanning, setRescanning] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  async function rescan(e: React.MouseEvent) {
+    e.preventDefault();
+    e.stopPropagation();
+    setRescanning(true);
+    setError(null);
+    const res = await fetch(`/api/scan/${scan.id}/rescan`, {
+      method: "POST",
+      headers: { Authorization: `Bearer ${session.access_token}` },
+    });
+    const data = await res.json();
+    setRescanning(false);
+    if (data.error) setError(data.error);
+    else onRescanned();
+  }
+
+  return (
+    <div
+      className="scan-card"
+      style={{
+        padding: 16,
+        border: "1px solid #2a2d35",
+        borderRadius: 8,
+        marginBottom: 12,
+      }}
+    >
+      <Link
+        href={`/scan/${scan.id}`}
+        style={{ display: "block", color: "inherit", textDecoration: "none" }}
+      >
+        <div style={{ wordBreak: "break-all" }}>{scan.url}</div>
+        <div style={{ opacity: 0.7, fontSize: 14, marginTop: 4 }}>
+          {new Date(scan.createdAt).toLocaleString()} · {scan.totalFindings} issue
+          {scan.totalFindings === 1 ? "" : "s"}
+          {scan.highestSeverity && (
+            <>
+              {" "}
+              ·{" "}
+              <span style={{ color: severityColor[scan.highestSeverity] }}>{scan.highestSeverity}</span>
+            </>
+          )}
+          {!scan.unlocked && " · locked"}
+        </div>
+      </Link>
+      {canRescan && (
+        <button
+          onClick={rescan}
+          disabled={rescanning}
+          className="btn-link"
+          style={{ ...linkButtonStyle, marginTop: 8 }}
+        >
+          {rescanning ? "Re-scanning…" : "Re-scan now"}
+        </button>
+      )}
+      {error && <p style={{ color: "#ff4d4f", fontSize: 14, marginTop: 4 }}>{error}</p>}
     </div>
   );
 }
