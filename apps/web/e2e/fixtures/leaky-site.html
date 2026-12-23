@@ -7,9 +7,11 @@
   the commit under test (see e2e/scanTarget.ts) — a real, public, stable URL
   with no external service dependency.
 
-  The planted "secret" is AWS's own publicly documented example access key
-  (used throughout AWS's docs as a non-functional placeholder), not a real
-  credential. It matches apps/scanner's aws_access_key pattern, giving a
+  The planted "secret" is a fabricated, inert string shaped like an AWS
+  access key id (AKIA + 16 base32 characters) — not a real credential, and
+  not AWS's well-known "AKIAIOSFODNN7EXAMPLE" doc placeholder either, which
+  apps/scanner's own isPlaceholder() filter deliberately ignores (it matches
+  "example"). It matches apps/scanner's aws_access_key pattern, giving a
   deterministic single "high" severity finding to assert against.
 -->
 <html lang="en">
@@ -19,8 +21,8 @@
   <body>
     <h1>Totally real startup</h1>
     <script>
-      const awsAccessKeyId = "AKIAIOSFODNN7EXAMPLE";
-      console.log("configured", awsAccessKeyId);
+      const cfg = { key: "AKIAZQ3MKJ7VD2LH4YRW" };
+      console.log("configured", cfg.key);
     </script>
   </body>
 </html>
