@@ -8,10 +8,9 @@
 -- the verifying account's id instead lets reportAccess.ts compare it
 -- against the *current* caller, not just check whether it was ever set.
 --
--- Numbered 0008 (not the next free 0005/0006/0007) because several other
--- open PRs (#31, #32, #34) already claim those numbers on their own
--- branches; this still needs renumbering again if one of them merges
--- first and leaves a gap below 0008.
+-- Numbered 0009 (not 0005/0006/0007/0008) because open PRs #31, #32 and
+-- #34 already claim those numbers on their own branches; this still needs
+-- renumbering again if one of them merges first and leaves a gap below 0009.
 --
 -- Deploy ordering: this migration must run *before* the application code
 -- that reads/writes `verified_by` ships — app/web/lib/store.ts's getScan
