@@ -33,6 +33,15 @@ npm run dev --workspace=apps/funnel
 This is a **dry run**: sample launches, the shared mock report, and emails
 printed to the terminal. It makes no network requests and can't send anything.
 
+To really scan a site **you own** and see the email it would get:
+
+```bash
+npm run dev --workspace=apps/funnel -- --scan https://your-site.com
+```
+
+It uses the scanner's passive mode, which only reads the page, its scripts and
+`robots.txt`.
+
 To get working report links, set the same `FUNNEL_INTERNAL_SECRET` in
 `apps/web/.env.local` and the root `.env`, start `apps/web`, then run:
 
@@ -56,8 +65,8 @@ Everything to swap is in `src/index.ts`:
       use without it: hello@producthunt.com. Then set `PRODUCT_HUNT_TOKEN`
 - [ ] `launches`: the real sources
 - [ ] `findContact`: `findContact` from `src/contact.ts`
-- [ ] `scan`: `runScan` from `@secscan/scanner`. Agree on a passive mode with
-      Jaden first, so we don't probe sites whose owners haven't opted in
+- [ ] `scan`: `passiveScan` from `src/scan.ts`. Never use the scanner's active
+      mode here, because these owners haven't opted in
 - [ ] `reportLink`: always use `reportSaver` from `src/report.ts`, with the live
       `FUNNEL_WEB_BASE_URL`
 - [ ] `ledger`: `new Ledger(".data/ledger.json")`, so nobody is emailed twice
