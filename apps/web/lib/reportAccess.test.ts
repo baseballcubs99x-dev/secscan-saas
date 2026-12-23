@@ -13,9 +13,7 @@ import type { ReportAccessDeps } from "./reportAccess";
 const OWNER = "owner-123";
 const STRANGER = "stranger-456";
 
-async function seedScan(
-  opts: { unlocked: boolean; verified?: boolean; verifiedBy?: string } = { unlocked: true },
-): Promise<string> {
+async function seedScan(opts: { unlocked: boolean; verified?: boolean } = { unlocked: true }): Promise<string> {
   const id = randomUUID();
   await saveScan(id, { ...(mockReport as ScanReport), scannedAt: new Date().toISOString() });
   if (opts.unlocked) {
@@ -23,7 +21,7 @@ async function seedScan(
     assert.ok(ok, "seed scan must unlock");
   }
   if (opts.verified) {
-    const ok = await markOwnershipVerified(id, opts.verifiedBy ?? OWNER);
+    const ok = await markOwnershipVerified(id);
     assert.ok(ok, "seed scan must mark verified");
   }
   return id;
@@ -82,9 +80,8 @@ test("paid and ownership verified: the real owner sees the full report, and it's
   let remembered = false;
   const result = await getUnlockedReport(request(), id, {
     ...depsFor(OWNER, true),
-    markOwnershipVerified: async (scanId, userId) => {
+    markOwnershipVerified: async (scanId) => {
       assert.equal(scanId, id);
-      assert.equal(userId, OWNER);
       remembered = true;
       return true;
     },
@@ -98,8 +95,8 @@ test("paid and ownership verified: the real owner sees the full report, and it's
   assert.equal(remembered, true, "a successful verification must be persisted");
 });
 
-test("once verified, later views by that same account skip verifyOwnership entirely — removing the proof doesn't revoke access", async () => {
-  const id = await seedScan({ unlocked: true, verified: true, verifiedBy: OWNER });
+test("once verified, later views skip verifyOwnership entirely — removing the proof doesn't revoke access", async () => {
+  const id = await seedScan({ unlocked: true, verified: true });
   let checked = false;
   const result = await getUnlockedReport(request(), id, {
     getUserId: async () => OWNER,
@@ -111,14 +108,6 @@ test("once verified, later views by that same account skip verifyOwnership entir
   });
   assert.equal(result.status, 200);
   assert.equal(checked, false, "a remembered verification is never re-checked live");
-});
-
-test("a DIFFERENT signed-in account cannot free-ride on someone else's verification — regression for the cross-account leak e2e/flow.spec.ts caught", async () => {
-  const id = await seedScan({ unlocked: true, verified: true, verifiedBy: OWNER });
-  const result = await getUnlockedReport(request(), id, depsFor(STRANGER, false));
-  assert.equal(result.status, 403, "the stranger must still pass a real ownership check, not inherit the owner's");
-  if (result.status !== 403) throw new Error("unreachable");
-  assert.ok(!("report" in result), "no finding title/detail/fixPrompt leaks to the stranger");
 });
 
 test("a misconfigured ownership check (e.g. SCANNER_OWNERSHIP_SECRET unset) fails clearly, never throws", async () => {

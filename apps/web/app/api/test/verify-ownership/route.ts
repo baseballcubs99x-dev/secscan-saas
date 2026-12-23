@@ -38,6 +38,6 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: "Unlock this report first" }, { status: 402 });
   }
 
-  const ok = await markOwnershipVerified(scanId, userId);
+  const ok = await markOwnershipVerified(scanId);
   return NextResponse.json({ verified: ok });
 }
