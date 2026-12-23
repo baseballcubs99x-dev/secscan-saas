@@ -39,8 +39,8 @@ To really scan a site **you own** and see the email it would get:
 npm run dev --workspace=apps/funnel -- --scan https://your-site.com
 ```
 
-It uses the scanner's passive mode, which only reads the page, its scripts and
-`robots.txt`.
+It uses the scanner's passive mode, which only reads public pages, their scripts
+and `robots.txt`.
 
 To get working report links, set the same `FUNNEL_INTERNAL_SECRET` in
 `apps/web/.env.local` and the root `.env`, start `apps/web`, then run:

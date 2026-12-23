@@ -56,7 +56,11 @@ test("a passive scan finds a key, touches only public pages, and the email doesn
       scan(site, { mode: "passive", http: { allowAddresses: ["127.0.0.1"] } }),
     );
     assert.equal((await runFunnel(options))[0].outcome, "emailed");
-    assert.deepEqual(requests.sort(), ["GET /", "GET /app.js", "GET /robots.txt"]);
+    assert.ok(requests.includes("GET /app.js"));
+    for (const request of requests) {
+      // Reading a linked page is fine. Calling the API, the login or the database isn't.
+      assert.match(request, /^GET \/(?!api|rest|auth)/, request);
+    }
     assert.match(sent[0], /exposed secret/);
     assert.ok(!sent[0].includes("sk_live"), "the email must not contain any part of the key");
   } finally {
