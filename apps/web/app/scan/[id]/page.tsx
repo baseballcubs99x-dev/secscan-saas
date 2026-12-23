@@ -3,6 +3,7 @@ import Link from "next/link";
 import { getScan } from "../../../lib/store";
 import { toTeaser } from "@secscan/shared/types";
 import UnlockButton from "./UnlockButton";
+import EmbedBadge from "./EmbedBadge";
 
 const severityColor: Record<string, string> = {
   critical: "#ff4d4f",
@@ -120,6 +121,8 @@ export default async function ScanResultsPage({ params }: { params: { id: string
       {!unlocked && report.findings.length > 0 && (
         <UnlockButton scanId={params.id} />
       )}
+
+      <EmbedBadge scanId={params.id} />
 
       <p style={{ marginTop: 32 }}>
         <Link href="/" style={{ color: "#8ab4f8" }}>
