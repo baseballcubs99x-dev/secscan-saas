@@ -155,7 +155,8 @@ function isPemBody(body: string): boolean {
   const base64 = body
     .replace(/(?:Proc-Type|DEK-Info): [^\n\\]*/g, "")
     // Line breaks, real or escaped, and the quotes of a string split over lines.
-    .replace(/\\+[nrt]|[\s"'`\\,]/g, "");
+    // One backslash at a time: `\\+` here is slow on a long run of them.
+    .replace(/\\[nrt]|[\s"'`\\,]/g, "");
   return /^[A-Za-z0-9+/]{56,}={0,2}\+?$/.test(base64) && !/x{8}/i.test(base64) && new Set(base64).size >= 20;
 }
 

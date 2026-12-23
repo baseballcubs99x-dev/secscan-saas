@@ -388,8 +388,12 @@ test("masked-out example keys are not reported", async () => {
   }
 });
 
-test("a page of unfinished private keys can't tie up the scanner", async () => {
-  for (const piece of ["-----BEGIN PRIVATE KEY-----\n", "-----BEGIN PRIVATE KEY-----" + "A".repeat(20_000)]) {
+test("a page of unfinished or junk private keys can't tie up the scanner", async () => {
+  for (const piece of [
+    "-----BEGIN PRIVATE KEY-----\n",
+    "-----BEGIN PRIVATE KEY-----" + "A".repeat(20_000),
+    "-----BEGIN PRIVATE KEY-----" + "\\".repeat(19_000) + "-----END PRIVATE KEY-----",
+  ]) {
     const page = piece.repeat(Math.ceil((5 * 1024 * 1024) / piece.length));
     const started = performance.now();
     assert.deepEqual(await scan([page]), []);
