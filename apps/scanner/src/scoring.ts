@@ -96,6 +96,92 @@ const RULES: Record<FindingKind, Rule> = {
       "in AWS IAM, create a new access key, deactivate and then delete the old one, and review recent activity in CloudTrail.",
     move: "Check whether the matching secret access key is in client code too. Move every AWS call into server code; for browser uploads, have the server create short-lived presigned URLs.",
   }),
+  exposed_git_directory: {
+    severity: "high",
+    slug: "git",
+    title: () => "The .git folder is publicly readable",
+    problem: (f) =>
+      `The site's .git folder answers requests directly at ${quote(f.subject)}, exposing the full commit history - ` +
+      "including anything ever committed, even a secret that was later removed.",
+    steps: () => [
+      "Tell me to rotate any secret that has ever been committed, even if it isn't in the code today - deleting it later doesn't remove it from history.",
+      "Block /.git/ at the web server or CDN (a 403, not a redirect), and confirm the deploy process never copies the .git folder into the public build output.",
+      "Check the deploy pipeline for how this happened - usually the build's output directory is the repo root instead of a dedicated build folder.",
+    ],
+    confirm: () =>
+      "Request /.git/HEAD again from a browser or curl and check that it now returns 403 or 404, not the file's contents.",
+  },
+  exposed_env_file: {
+    severity: "critical",
+    slug: "env",
+    title: () => "The .env file is publicly readable",
+    problem: (f) =>
+      `The site's .env file answers requests directly at ${quote(f.subject)}. These almost always hold live secrets ` +
+      "(database connection strings, API keys) in plain text, readable by anyone.",
+    steps: () => [
+      "Tell me to rotate every secret that file contains - treat all of them as already public.",
+      "Block .env at the web server or CDN (a 403, not a redirect), and confirm it isn't copied into the deployed build output.",
+      "Add .env to .gitignore if it isn't already, so it can't be committed and redeployed from source control by mistake.",
+    ],
+    confirm: () =>
+      "Request /.env again from a browser or curl and check that it now returns 403 or 404, not the file's contents.",
+  },
+  no_clickjacking_protection: {
+    severity: "medium",
+    slug: "frame",
+    title: () => "The page can be loaded in a frame by any other site",
+    problem: (f) =>
+      `${quote(f.subject)} sent no X-Frame-Options header or CSP frame-ancestors directive that stops other sites from framing it. ` +
+      "Another site can load it inside an invisible or disguised frame and trick a visitor into clicking something they didn't mean to (clickjacking).",
+    steps: () => [
+      "Send X-Frame-Options: DENY (or SAMEORIGIN if the site legitimately frames its own pages), or add frame-ancestors 'none' (or 'self') to the Content-Security-Policy header, on every page - not just the home page.",
+      "If the site is meant to be embedded by specific partner sites, use frame-ancestors with their exact origins instead of DENY.",
+      "Set it at the framework or edge-middleware level so new pages inherit it automatically, rather than per-route.",
+    ],
+    confirm: (f) =>
+      `Request ${quote(f.subject)} again and check for X-Frame-Options or a CSP with frame-ancestors in the response headers. Then try loading the page inside an <iframe> on a different origin and confirm the browser blocks it.`,
+  },
+  reflected_cors_origin: {
+    severity: "high",
+    slug: "cors",
+    title: () => "Other websites may be able to read this page as a signed-in visitor",
+    problem: (f) =>
+      `A request to ${quote(f.subject)} with an unrelated Origin header got it reflected straight back in ` +
+      "Access-Control-Allow-Origin, together with Access-Control-Allow-Credentials: true. The origin isn't " +
+      "checked against an allow-list - it's just copied back - so another website may be able to read this response " +
+      "using the visitor's own session, unless the login cookie is SameSite=Lax or Strict.",
+    steps: () => [
+      "Replace the reflect-the-origin logic with a fixed allow-list of real front-end origins, and send Access-Control-Allow-Credentials: true only for an origin on that list.",
+      "For every other origin, either omit Access-Control-Allow-Origin entirely or send a fixed value with no credentials - never echo the request's Origin header unchecked.",
+      "Check every other route for the same reflect-and-allow-credentials pattern, not just this one.",
+    ],
+    confirm: (f) =>
+      `Send a request to ${quote(f.subject)} with Origin set to a domain you don't control and check that Access-Control-Allow-Origin is no longer that same value, or that credentials are no longer allowed for it. Then check that the real front end's own requests still work.`,
+  },
+  github_token: leakedKey({
+    severity: "critical",
+    slug: "github",
+    name: "GitHub token",
+    risk: "Anyone holding it may be able to read or change private repositories, or do anything else the token's own scopes allow.",
+    rotate: "revoke the token in GitHub (Settings > Developer settings > Personal access tokens) and issue a new one with only the scopes you need.",
+    move: "Move every GitHub API call into server code (an API route) that checks who the user is first. In the browser, never hold a token with repo access.",
+  }),
+  slack_token: leakedKey({
+    severity: "critical",
+    slug: "slack",
+    name: "Slack token",
+    risk: "Anyone holding it may be able to read messages, post as the app, or do anything else the token's scopes allow in that workspace.",
+    rotate: "revoke the token and reinstall the app in your Slack workspace's App Management settings to issue a new one.",
+    move: "Move every Slack API call into server code (an API route). In the browser, never hold a bot or user token directly.",
+  }),
+  private_key_pem: leakedKey({
+    severity: "critical",
+    slug: "pem",
+    name: "private key",
+    risk: "Anyone holding it can decrypt traffic, sign requests, or authenticate as whatever service or account this key belongs to (a TLS certificate, a GCP/Firebase service account, an SSH key, and more all use this same format).",
+    rotate: "generate a new key pair and revoke the old one wherever it was issued (your cloud provider, certificate authority, or SSH host) before doing anything else.",
+    move: "Move whatever uses this key into server code that never ships to a browser. Check how it ended up in a page or script bundle - a misconfigured service-account file is a common cause.",
+  }),
   supabase_table_readable: {
     severity: "high",
     slug: "supabase",

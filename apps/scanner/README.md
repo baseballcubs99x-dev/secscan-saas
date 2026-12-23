@@ -72,7 +72,7 @@ const report = await runScan("https://example.com");
 | Mode | What it does | When to use it |
 | --- | --- | --- |
 | passive (default) | Reads the page, up to 4 key pages it links to and their same-origin scripts, and looks for keys in them | Any public site, including the funnel's |
-| active | Also tests whether the Supabase anon key can read tables, whether API routes answer without a login, and whether login routes slow down repeated attempts | Only sites you own or have permission to test |
+| active | Also tests whether the Supabase anon key can read tables, whether API routes answer without a login, whether login routes slow down repeated attempts, whether `/.git/HEAD` or `/.env` is public, whether other sites can frame the page, and whether it trusts any other site's requests | Only sites you own or have permission to test |
 
 ## Proving site ownership
 
@@ -104,11 +104,15 @@ await runVerifiedScan(request); // checks again, then runs the active scan
 
 | Finding | Severity |
 | --- | --- |
-| Supabase service_role, Stripe live, OpenAI or Anthropic key | critical |
+| Supabase service_role, Stripe live, OpenAI or Anthropic key, GitHub or Slack token, private key | critical |
+| Public `.env` file | critical |
 | AWS access key ID | high |
 | Supabase table readable with the anon key | high |
+| Public `.git` folder | high |
+| Any other site's origin accepted with credentials | high |
 | API route that returns data without a login | medium, "check this" |
 | No rate limiting detected on a login route | medium, "check this" |
+| Page can be framed by any other site | medium |
 | Random-looking value that may be a secret | medium, "possible" |
 | Stripe test key | low |
 
@@ -136,7 +140,8 @@ there.
 
 - `src/index.ts`: `runScan`
 - `src/context.ts`: the contract between the engine, the checks and scoring
-- `src/checks/`: one file per check (`secrets`, `supabase`, `routes`, `rateLimit`)
+- `src/checks/`: one file per check (`secrets`, `supabase`, `routes`, `rateLimit`,
+  `exposedFiles`, `clickjacking`, `cors`)
 - `src/ownership.ts`: proof that a customer controls a site
 - `src/scoring.ts`: severity, titles, ids and fix prompts
 - `src/command.ts` and `src/cli.ts`: the `secscan` command
