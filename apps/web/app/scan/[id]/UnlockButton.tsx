@@ -28,6 +28,7 @@ export default function UnlockButton({ scanId }: { scanId: string }) {
     <button
       onClick={unlock}
       disabled={loading}
+      className="btn-primary"
       style={{
         padding: "14px 28px",
         fontSize: 16,

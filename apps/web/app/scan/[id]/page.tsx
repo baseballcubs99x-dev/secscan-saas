@@ -3,13 +3,7 @@ import Link from "next/link";
 import { getScan } from "../../../lib/store";
 import { toTeaser } from "@secscan/shared/types";
 import UnlockButton from "./UnlockButton";
-
-const severityColor: Record<string, string> = {
-  critical: "#ff4d4f",
-  high: "#ff8c42",
-  medium: "#ffc542",
-  low: "#8ab4f8",
-};
+import { severityColor } from "../../../lib/theme";
 
 export default async function ScanResultsPage({ params }: { params: { id: string } }) {
   // A malformed id (not a valid scan link) should look like "not found," not
