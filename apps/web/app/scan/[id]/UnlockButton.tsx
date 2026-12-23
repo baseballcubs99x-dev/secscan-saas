@@ -15,6 +15,11 @@ export default function UnlockButton({ scanId }: { scanId: string }) {
       body: JSON.stringify({ id: scanId }),
     });
     const data = await res.json();
+    if (data.url) {
+      // Real Stripe Checkout: leave the app entirely for Stripe's page.
+      window.location.assign(data.url);
+      return;
+    }
     setLoading(false);
     if (data.redirectUrl) {
       router.push(data.redirectUrl);

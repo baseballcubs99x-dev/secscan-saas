@@ -28,10 +28,22 @@ export async function POST(request: Request) {
     );
   }
 
-  if (event.type === "checkout.session.completed") {
+  if (event.type === "checkout.session.completed" || event.type === "checkout.session.async_payment_succeeded") {
     const session = event.data.object as Stripe.Checkout.Session;
     const scanId = session.metadata?.scanId;
-    if (scanId) await unlockScan(scanId);
+    // "checkout.session.completed" fires as soon as checkout finishes, even
+    // for delayed payment methods (bank debits, etc.) whose money hasn't
+    // arrived yet — those report payment_status "unpaid" and settle later
+    // via a separate "checkout.session.async_payment_succeeded" event. Only
+    // unlock once payment has actually cleared, never on "unpaid".
+    if (scanId && session.payment_status !== "unpaid") {
+      const unlocked = await unlockScan(scanId);
+      if (!unlocked) {
+        // Report failure so Stripe retries the webhook instead of treating
+        // this payment as fulfilled while the scan stays locked forever.
+        return NextResponse.json({ error: `unlockScan failed for ${scanId}` }, { status: 500 });
+      }
+    }
   }
 
   return NextResponse.json({ received: true });

@@ -97,6 +97,65 @@ test("a valid checkout.session.completed event unlocks the scan it names", async
   }
 });
 
+test("checkout.session.completed with payment_status 'unpaid' does not unlock (delayed payment methods settle later)", async () => {
+  const original = { STRIPE_SECRET_KEY: env.STRIPE_SECRET_KEY, STRIPE_WEBHOOK_SECRET: env.STRIPE_WEBHOOK_SECRET };
+  try {
+    env.STRIPE_SECRET_KEY = "sk_test_dummy";
+    env.STRIPE_WEBHOOK_SECRET = WEBHOOK_SECRET;
+    const id = await seedScan();
+    const body = JSON.stringify({
+      type: "checkout.session.completed",
+      data: { object: { metadata: { scanId: id }, payment_status: "unpaid" } },
+    });
+
+    const res = await POST(signedRequest(body));
+    assert.equal(res.status, 200);
+
+    const record = await getScan(id);
+    assert.equal(record?.unlocked, false);
+  } finally {
+    restore(original);
+  }
+});
+
+test("checkout.session.async_payment_succeeded unlocks once a delayed payment clears", async () => {
+  const original = { STRIPE_SECRET_KEY: env.STRIPE_SECRET_KEY, STRIPE_WEBHOOK_SECRET: env.STRIPE_WEBHOOK_SECRET };
+  try {
+    env.STRIPE_SECRET_KEY = "sk_test_dummy";
+    env.STRIPE_WEBHOOK_SECRET = WEBHOOK_SECRET;
+    const id = await seedScan();
+    const body = JSON.stringify({
+      type: "checkout.session.async_payment_succeeded",
+      data: { object: { metadata: { scanId: id }, payment_status: "paid" } },
+    });
+
+    const res = await POST(signedRequest(body));
+    assert.equal(res.status, 200);
+
+    const record = await getScan(id);
+    assert.equal(record?.unlocked, true);
+  } finally {
+    restore(original);
+  }
+});
+
+test("when unlockScan can't find the scan, returns 500 so Stripe retries instead of swallowing it", async () => {
+  const original = { STRIPE_SECRET_KEY: env.STRIPE_SECRET_KEY, STRIPE_WEBHOOK_SECRET: env.STRIPE_WEBHOOK_SECRET };
+  try {
+    env.STRIPE_SECRET_KEY = "sk_test_dummy";
+    env.STRIPE_WEBHOOK_SECRET = WEBHOOK_SECRET;
+    const body = JSON.stringify({
+      type: "checkout.session.completed",
+      data: { object: { metadata: { scanId: randomUUID() }, payment_status: "paid" } },
+    });
+
+    const res = await POST(signedRequest(body));
+    assert.equal(res.status, 500);
+  } finally {
+    restore(original);
+  }
+});
+
 test("an unrelated event type is accepted but doesn't unlock anything", async () => {
   const original = { STRIPE_SECRET_KEY: env.STRIPE_SECRET_KEY, STRIPE_WEBHOOK_SECRET: env.STRIPE_WEBHOOK_SECRET };
   try {
