@@ -78,6 +78,17 @@ test("a partial scan is never presented as the full picture", async () => {
   assert.doesNotMatch(full.sent[0].email.text, /only read part/);
 });
 
+test("an opt-out that arrives during the scan still counts", async () => {
+  const ledger = new Ledger();
+  const { options, sent } = setup({
+    launches: [sampleLaunches[0]],
+    ledger,
+    scan: async (url) => (ledger.optOut("founder@example.com"), sampleScan(url)),
+  });
+  assert.deepEqual(await outcomes(options), ["opted out"]);
+  assert.equal(sent.length, 0);
+});
+
 test("hourly cap holds launches back, and frees up after an hour", async () => {
   const { options, sent } = setup({ maxPerHour: 1 });
   assert.equal((await outcomes(options)).at(-1), "hourly cap reached");
