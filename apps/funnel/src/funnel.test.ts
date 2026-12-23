@@ -37,7 +37,7 @@ const tempLedger = () => join(mkdtempSync(join(tmpdir(), "funnel-")), "data", "l
 test("email has counts, link, address and opt-out, but no finding details", () => {
   const input = { launchName: "My\r\nApp", reportLink: "https://x.example/scan/1", postalAddress: "1 Main St" };
   // Pass the full report on purpose: even then, details must not show up.
-  const { subject, text } = renderEmail({ ...input, teaser: report });
+  const { subject, text } = renderEmail({ ...input, teaser: { ...report, coverage: report.coverage } });
   assert.equal(subject, "We found 3 possible security issues on My App");
   for (const expected of ["1 exposed secret\n", input.reportLink, "1 Main St", "unsubscribe"]) {
     assert.ok(text.includes(expected), expected);
@@ -62,6 +62,20 @@ test("sample launches cover each path, and skipped sites aren't scanned", async 
   ]);
   assert.deepEqual(sent.map((s) => s.to), ["founder@example.com", "maker@example.net"]);
   assert.equal(scanned.length, 3);
+});
+
+test("a partial scan is never presented as the full picture", async () => {
+  const coverage = { complete: false, pagesChecked: 1, scriptsFound: 9, scriptsChecked: 4 };
+  const { options, sent } = setup({
+    launches: [sampleLaunches[0], sampleLaunches[3]],
+    scan: async (url) => ({ ...(await sampleScan(url)), coverage }),
+  });
+  assert.deepEqual(await outcomes(options), ["emailed", "no findings, partial scan"]);
+  assert.match(sent[0].email.text, /only read part of the site/);
+
+  const full = setup({ scan: async (url) => ({ ...(await sampleScan(url)), coverage: { ...coverage, complete: true } }) });
+  await runFunnel(full.options);
+  assert.doesNotMatch(full.sent[0].email.text, /only read part/);
 });
 
 test("hourly cap holds launches back, and frees up after an hour", async () => {

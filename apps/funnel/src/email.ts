@@ -30,6 +30,7 @@ export function renderEmail({ launchName, teaser, reportLink, postalAddress }: E
   // Launch names come from public listings, so keep them to a single short line.
   const name = launchName.replace(/\s+/g, " ").trim().slice(0, 80);
   const { totalFindings, categoryCounts } = teaser.summary;
+  const partial = teaser.coverage?.complete === false;
   const issues = `${totalFindings} possible security ${totalFindings === 1 ? "issue" : "issues"}`;
 
   const lines = (Object.keys(LABELS) as FindingCategory[])
@@ -47,6 +48,7 @@ export function renderEmail({ launchName, teaser, reportLink, postalAddress }: E
       `We saw the launch of ${name} and ran an automated check of ${teaser.url}. It found ${issues}:`,
       "",
       ...lines,
+      ...(partial ? ["", "We could only read part of the site, so there may be more."] : []),
       "",
       "See the summary for your site:",
       reportLink,

@@ -9,6 +9,7 @@ export type Outcome =
   | "opted out"
   | "already contacted"
   | "no findings"
+  | "no findings, partial scan"
   | "hourly cap reached"
   | "failed";
 
@@ -56,7 +57,9 @@ async function processLaunch(launch: Launch, options: FunnelOptions): Promise<Ou
   if (ledger.hasContacted(to)) return "already contacted";
 
   const report = await options.scan(launch.url);
-  if (report.summary.totalFindings === 0) return "no findings";
+  if (report.summary.totalFindings === 0) {
+    return report.coverage?.complete === false ? "no findings, partial scan" : "no findings";
+  }
 
   const email = renderEmail({
     launchName: launch.name,
