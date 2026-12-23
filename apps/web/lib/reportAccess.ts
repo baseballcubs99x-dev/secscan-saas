@@ -1,7 +1,7 @@
 import type { ScanReport } from "@secscan/shared/types";
 import { verifyOwnership } from "@secscan/scanner";
 import type { OwnershipResult } from "@secscan/scanner";
-import { getScan, markOwnershipVerified } from "./store";
+import { getScan, recordOwnershipVerified } from "./store";
 import { getUserIdFromRequest } from "./supabase";
 
 /**
@@ -13,9 +13,14 @@ import { getUserIdFromRequest } from "./supabase";
  * apps/scanner's `verifyOwnership` already uses to gate an active scan —
  * see apps/scanner/src/ownership.ts).
  *
- * Verified once, remembered after (`ownershipVerified` on the scan
- * record) — a customer shouldn't have to keep the proof live on their site
- * forever just to keep viewing a report they already unlocked both ways.
+ * Verified once, remembered after (`verifiedBy` on the scan record) — a
+ * customer shouldn't have to keep the proof live on their site forever
+ * just to keep viewing a report they already unlocked both ways. That
+ * memory is scoped to the account that earned it: it's compared against
+ * the *current* caller below, not treated as "verified for anyone who
+ * asks" — a bare verified/not-verified flag would let any other signed-in
+ * caller who requests this same scan id through once anyone had verified
+ * it once.
  */
 export type ReportAccessResult =
   | { status: 401; error: string }
@@ -29,9 +34,9 @@ export interface ReportAccessDeps {
   getUserId?: (request: Request) => Promise<string | undefined>;
   getScanById?: (
     id: string,
-  ) => Promise<{ report: ScanReport; unlocked: boolean; ownershipVerified: boolean } | undefined>;
+  ) => Promise<{ report: ScanReport; unlocked: boolean; verifiedBy?: string } | undefined>;
   verifyOwnership?: typeof verifyOwnership;
-  markOwnershipVerified?: (id: string) => Promise<boolean>;
+  recordOwnershipVerified?: (id: string, userId: string) => Promise<boolean>;
 }
 
 /** Resolves what a caller may see of a scan's full report. Never throws. */
@@ -43,7 +48,7 @@ export async function getUnlockedReport(
   const resolveUserId = deps.getUserId ?? getUserIdFromRequest;
   const resolveScan = deps.getScanById ?? getScan;
   const verify = deps.verifyOwnership ?? verifyOwnership;
-  const remember = deps.markOwnershipVerified ?? markOwnershipVerified;
+  const remember = deps.recordOwnershipVerified ?? recordOwnershipVerified;
 
   const userId = await resolveUserId(request);
   if (!userId) {
@@ -57,7 +62,9 @@ export async function getUnlockedReport(
   if (!record.unlocked) {
     return { status: 402, error: "Unlock this report first." };
   }
-  if (record.ownershipVerified) {
+  // Must be *this* caller who verified, not merely "someone did" — a scan
+  // another account verified stays gated for anyone else.
+  if (record.verifiedBy === userId) {
     return { status: 200, report: record.report };
   }
 
@@ -83,6 +90,6 @@ export async function getUnlockedReport(
     };
   }
 
-  await remember(scanId);
+  await remember(scanId, userId);
   return { status: 200, report: record.report };
 }

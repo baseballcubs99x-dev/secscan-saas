@@ -1,6 +1,10 @@
 import { NextResponse } from "next/server";
 import { getUnlockedReport } from "../../../../../lib/reportAccess";
 
+// getUnlockedReport can call verifyOwnership's checkTag+checkFile, whose
+// network requests (with redirects) can take ~45-50s worst case.
+export const maxDuration = 60;
+
 /**
  * The paid report's `detail` and `fixPrompt` — gated on ownership, not just
  * payment. See lib/reportAccess.ts for why. Called by the scan results page
