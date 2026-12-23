@@ -1,11 +1,11 @@
 import type { ScanReport } from "@secscan/shared/types";
+import { getSupabaseAdmin } from "./supabase";
 
 /**
- * Dev-only in-memory store so the scan flow is demoable without Supabase
- * wired up yet. TODO(Jake): replace with a `scans` table in Supabase —
- * same shape (id -> { report, unlocked }) — once auth/accounts are in.
- *
- * NOTE: this resets whenever the dev server restarts. That's fine for now.
+ * Scan persistence. Uses Supabase (see supabase/migrations/0001_init.sql
+ * for the schema) when NEXT_PUBLIC_SUPABASE_URL + SUPABASE_SERVICE_ROLE_KEY
+ * are set; otherwise falls back to an in-memory Map so the app still runs
+ * for local dev before Supabase is configured.
  */
 
 interface ScanRecord {
@@ -13,22 +13,53 @@ interface ScanRecord {
   unlocked: boolean;
 }
 
+// --- in-memory fallback -----------------------------------------------
 // Next.js dev mode can compile API routes and pages as separate module
 // instances; stash the Map on `globalThis` so both see the same data.
 const globalForStore = globalThis as unknown as { __secscanScans?: Map<string, ScanRecord> };
-const scans = globalForStore.__secscanScans ?? new Map<string, ScanRecord>();
-globalForStore.__secscanScans = scans;
+const memoryScans = globalForStore.__secscanScans ?? new Map<string, ScanRecord>();
+globalForStore.__secscanScans = memoryScans;
 
-export function saveScan(id: string, report: ScanReport): void {
-  scans.set(id, { report, unlocked: false });
+// --- public API ---------------------------------------------------------
+
+export async function saveScan(id: string, report: ScanReport): Promise<void> {
+  const supabase = getSupabaseAdmin();
+  if (supabase) {
+    const { error } = await supabase
+      .from("scans")
+      .insert({ id, url: report.url, report, unlocked: false });
+    if (error) throw new Error(`saveScan failed: ${error.message}`);
+    return;
+  }
+  memoryScans.set(id, { report, unlocked: false });
 }
 
-export function getScan(id: string): ScanRecord | undefined {
-  return scans.get(id);
+export async function getScan(id: string): Promise<ScanRecord | undefined> {
+  const supabase = getSupabaseAdmin();
+  if (supabase) {
+    const { data, error } = await supabase
+      .from("scans")
+      .select("report, unlocked")
+      .eq("id", id)
+      .maybeSingle();
+    if (error) throw new Error(`getScan failed: ${error.message}`);
+    if (!data) return undefined;
+    return { report: data.report as ScanReport, unlocked: data.unlocked as boolean };
+  }
+  return memoryScans.get(id);
 }
 
-export function unlockScan(id: string): boolean {
-  const record = scans.get(id);
+export async function unlockScan(id: string): Promise<boolean> {
+  const supabase = getSupabaseAdmin();
+  if (supabase) {
+    const { error, count } = await supabase
+      .from("scans")
+      .update({ unlocked: true }, { count: "exact" })
+      .eq("id", id);
+    if (error) throw new Error(`unlockScan failed: ${error.message}`);
+    return (count ?? 0) > 0;
+  }
+  const record = memoryScans.get(id);
   if (!record) return false;
   record.unlocked = true;
   return true;

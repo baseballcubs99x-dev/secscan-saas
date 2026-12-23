@@ -10,8 +10,8 @@ const severityColor: Record<string, string> = {
   low: "#8ab4f8",
 };
 
-export default function ScanResultsPage({ params }: { params: { id: string } }) {
-  const record = getScan(params.id);
+export default async function ScanResultsPage({ params }: { params: { id: string } }) {
+  const record = await getScan(params.id);
   if (!record) return notFound();
 
   const { report, unlocked } = record;

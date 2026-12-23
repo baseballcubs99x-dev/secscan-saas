@@ -20,7 +20,7 @@ import { getScan, unlockScan } from "../../../lib/store";
  */
 export async function POST(request: Request) {
   const { id } = await request.json();
-  const record = getScan(id);
+  const record = await getScan(id);
   if (!record) {
     return NextResponse.json({ error: "Scan not found" }, { status: 404 });
   }
@@ -28,7 +28,7 @@ export async function POST(request: Request) {
   if (!process.env.STRIPE_SECRET_KEY) {
     // Dev mode: no Stripe keys configured yet, so unlock immediately
     // instead of blocking the rest of the team on payment setup.
-    unlockScan(id);
+    await unlockScan(id);
     return NextResponse.json({ devMode: true, redirectUrl: `/scan/${id}` });
   }
 

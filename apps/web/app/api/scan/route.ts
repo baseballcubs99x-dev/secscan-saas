@@ -35,7 +35,7 @@ export async function POST(request: Request) {
 
   const report = await fakeScan(parsed.toString());
   const id = randomUUID();
-  saveScan(id, report);
+  await saveScan(id, report);
 
   return NextResponse.json({ id });
 }
