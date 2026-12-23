@@ -13,7 +13,8 @@ categories (same as the free-tier teaser `apps/web` shows).
 
 ## Pieces to build (see TASKS.md)
 
-- [ ] `src/sources/productHunt.ts` — pull today's launches (public API/page)
+- [x] `src/sources/productHunt.ts` — launches from the last 24 hours, via the
+      public API (not connected yet, see "Going live")
 - [ ] `src/sources/indieHackers.ts` — same, for IH
 - [ ] `src/contact.ts` — find a contact email from the launch's own site
 - [x] `src/email.ts` — render the "we found N issues" email from a
@@ -39,6 +40,9 @@ npm test --workspace=apps/funnel
 
 Everything to swap is in `src/index.ts`:
 
+- [ ] Get Product Hunt's permission. Their
+      [API docs](https://www.producthunt.com/v2/docs) don't allow commercial
+      use without it: hello@producthunt.com. Then set `PRODUCT_HUNT_TOKEN`
 - [ ] `launches`: the real sources, with `contactEmail` filled in by
       `src/contact.ts`
 - [ ] `scan`: `runScan` from `@secscan/scanner`. Agree on a passive mode with
