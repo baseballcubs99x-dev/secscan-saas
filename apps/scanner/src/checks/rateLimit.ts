@@ -1,4 +1,4 @@
-import { ScanHttpError } from "../context";
+import { pagesOf, ScanHttpError } from "../context";
 import type { Check, HttpResponse, ScanContext } from "../context";
 
 const ATTEMPTS = 5;
@@ -66,8 +66,8 @@ function findLoginRoute(ctx: ScanContext): URL | undefined {
   if (bareHost(page) !== bareHost(ctx.target)) return undefined;
 
   let best: { url: URL; score: number } | undefined;
-  for (const reference of references(ctx)) {
-    const url = toLoginRoute(reference, page);
+  for (const [reference, base] of references(ctx)) {
+    const url = toLoginRoute(reference, new URL(base));
     if (!url) continue;
     const score = scoreRoute(url);
     if (!best || score > best.score) best = { url, score };
@@ -79,16 +79,19 @@ function bareHost(url: URL): string {
   return url.host.replace(/^www\./, "");
 }
 
-function* references(ctx: ScanContext): Generator<string> {
+/** Each reference, with the page address it is relative to. */
+function* references(ctx: ScanContext): Generator<[reference: string, base: string]> {
   // Links and form actions may be relative or unquoted.
   const attribute = /\b(?:href|action|formaction)\s*=\s*(?:"([^"]{1,300})"|'([^']{1,300})'|([^\s"'>]{1,300}))/gi;
-  for (const m of ctx.page.body.matchAll(attribute)) yield m[1] ?? m[2] ?? m[3];
+  for (const { url, body } of pagesOf(ctx)) {
+    for (const m of body.matchAll(attribute)) yield [m[1] ?? m[2] ?? m[3], url];
+  }
 
   // In code, only quoted strings that are clearly a path or a URL. The closing
   // quote may be escaped: frameworks embed JSON inside a script string.
   const quoted = /(["'`])((?:https?:\/)?\/[^"'`\s<>\\]{1,300})\\?\1/g;
-  for (const text of [ctx.page.body, ...ctx.bundles.map((b) => b.body)]) {
-    for (const m of text.replaceAll("\\/", "/").matchAll(quoted)) yield m[2];
+  for (const { body } of [...pagesOf(ctx), ...ctx.bundles]) {
+    for (const m of body.replaceAll("\\/", "/").matchAll(quoted)) yield [m[2], ctx.page.url];
   }
 }
 

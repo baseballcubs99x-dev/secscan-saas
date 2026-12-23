@@ -1,4 +1,4 @@
-import { ScanHttpError } from "../context";
+import { pagesOf, ScanHttpError } from "../context";
 import type { Check, HttpResponse, RawFinding, ScanContext } from "../context";
 
 const TABLES = ["users", "profiles", "orders"];
@@ -108,7 +108,7 @@ function readableRows(response: HttpResponse, ref: string): number {
 /** Projects whose URL and public key both appear in the page or its scripts. */
 function findProjects(ctx: ScanContext): Project[] {
   // Scripts first, so that a key's location names the script, not the page.
-  const sources = [...ctx.bundles, { url: ctx.page.url, body: ctx.page.body }].map((source) => ({
+  const sources = [...ctx.bundles, ...pagesOf(ctx).map(({ url, body }) => ({ url, body }))].map((source) => ({
     ...source,
     urls: matches(source.body, PROJECT_URL).map((m) => ({ ref: m[1], index: m.index ?? 0 })),
   }));

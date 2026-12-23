@@ -1,4 +1,4 @@
-import { ScanHttpError } from "../context";
+import { pagesOf, ScanHttpError } from "../context";
 import type { Check, HttpResponse, RawFinding, ScanContext } from "../context";
 
 /** Most GETs one scan sends to API routes. */
@@ -70,7 +70,7 @@ const MAX_PATH_LENGTH = 300;
 /** Paths worth one GET, most sensitive-looking first. */
 function findRoutes(ctx: ScanContext, origin: string): string[] {
   const routes = new Map<string, string>();
-  for (const raw of [ctx.page.body, ...ctx.bundles.map((b) => b.body)]) {
+  for (const raw of [...pagesOf(ctx), ...ctx.bundles].map((source) => source.body)) {
     const source = raw.replace(/\\\/|\\u002f/gi, "/");
     for (const match of source.matchAll(API_STRING)) {
       const literal = match[2];

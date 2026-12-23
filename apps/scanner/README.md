@@ -53,7 +53,8 @@ const report = await runScan("https://example.com");
 - `findings` is sorted, most severe first. `summary` has the counts.
 - `coverage` says how much was read. When `coverage.complete` is false, some
   scripts or checks were skipped, so don't present the site as clean; show
-  "partial scan" with `scriptsChecked` of `scriptsFound`. It's also in
+  "partial scan" with `scriptsChecked` of `scriptsFound`. `coverage.pagesChecked` counts the
+  pages read. It's also in
   `toTeaser(report)`, and is missing on reports saved before it existed.
 - `title` is safe to show on the free tier. `detail`, `fixPrompt` and
   `location` are for the paid report; `toTeaser(report)` leaves out all
@@ -70,7 +71,7 @@ const report = await runScan("https://example.com");
 
 | Mode | What it does | When to use it |
 | --- | --- | --- |
-| passive (default) | Reads the page and its same-origin scripts, and looks for keys in them | Any public site, including the funnel's |
+| passive (default) | Reads the page, up to 4 key pages it links to and their same-origin scripts, and looks for keys in them | Any public site, including the funnel's |
 | active | Also tests whether the Supabase anon key can read tables, whether API routes answer without a login, and whether login routes slow down repeated attempts | Only sites you own or have permission to test |
 
 ## Severity
@@ -94,8 +95,11 @@ there.
 - It sees only what a visitor's browser can load: not server code, and not
   pages behind a login. A report with no findings doesn't mean a site is
   secure.
-- It reads only the page it is given and doesn't follow links, and
-  `coverage.complete` is about that one page.
+- It reads the page it is given and up to 4 key pages that page links to, such
+  as login, checkout and pricing, on the same origin. It doesn't read the whole
+  site, and `coverage.complete` is only about those pages. It skips links that
+  have a query string or might change something, such as logout, and pages on
+  another subdomain.
 - Keys are found by their shape and never tried, so a match may be an old or
   revoked key.
 - An open route may be public on purpose, and a login limit may start above

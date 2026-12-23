@@ -3,6 +3,8 @@ import type { ScanCoverage } from "@secscan/shared/types";
 import type { Bundle, HttpClient, HttpResponse, ScanContext, ScanMode } from "./context";
 
 const CONCURRENCY = 6;
+/** Pages read besides the one asked for. */
+export const MAX_EXTRA_PAGES = 4;
 /** Active scans wait for budget, so scripts mustn't use up all the time the probes need. */
 const MAX_SCRIPTS: Record<ScanMode, number> = { passive: 50, active: 20 };
 const MAX_TOTAL_SCRIPT_CHARS = 25 * 1024 * 1024;
@@ -12,7 +14,10 @@ export interface Collected {
   coverage: ScanCoverage;
 }
 
-/** Fetches the page and its same-origin scripts. Rejects if the page itself can't be read. */
+/**
+ * Fetches the page, a few key pages it links to, and their same-origin
+ * scripts. Rejects if the first page can't be read.
+ */
 export async function collect(target: URL, mode: ScanMode, http: HttpClient): Promise<Collected> {
   const page = await http(target.href);
   if (page.status < 200 || page.status >= 300) {
@@ -22,22 +27,59 @@ export async function collect(target: URL, mode: ScanMode, http: HttpClient): Pr
     );
   }
 
-  const { scripts, inline } = findScripts(page.body, page.url);
-  const bundles: Bundle[] = inline.map((body, index) => ({
-    url: `${page.url}#inline-${index + 1}`,
-    body,
-  }));
+  const extra = await fetchKeyPages(page, http);
+  const pages = [page, ...extra.pages];
+  const bundles: Bundle[] = [];
+  const names = new Set<string>(); // The first page's scripts come first.
+  for (const { body, url } of pages) {
+    const found = findScripts(body, url);
+    found.inline.forEach((text, index) => bundles.push({ url: `${url}#inline-${index + 1}`, body: text }));
+    for (const script of found.scripts) names.add(script);
+  }
+  const scripts = [...names];
   const { bundles: fetched, cutShort } = await fetchScripts(scripts.slice(0, MAX_SCRIPTS[mode]), new URL(page.url).origin, http);
 
   return {
     // `target` stays the address that was asked for; `page.url` is where it led.
-    context: { target, mode, http, page, bundles: [...bundles, ...fetched] },
+    context: { target, mode, http, page, extraPages: extra.pages, bundles: [...bundles, ...fetched] },
     coverage: {
-      complete: fetched.length === scripts.length && cutShort === 0 && !page.truncated,
+      complete: fetched.length === scripts.length && cutShort === 0 && !extra.missed && !pages.some((each) => each.truncated),
+      pagesChecked: pages.length,
       scriptsFound: scripts.length,
       scriptsChecked: fetched.length - cutShort,
     },
   };
+}
+
+/** Reads the likeliest pages in turn until enough have answered. */
+async function fetchKeyPages(
+  home: HttpResponse,
+  http: HttpClient,
+): Promise<{ pages: HttpResponse[]; missed: boolean }> {
+  const { origin } = new URL(home.url);
+  const waiting = findKeyPages(home.body, home.url).slice(0, MAX_EXTRA_PAGES * 2);
+  const pages: HttpResponse[] = [];
+  let missed = false;
+
+  while (waiting.length > 0 && pages.length < MAX_EXTRA_PAGES) {
+    const batch = waiting.splice(0, MAX_EXTRA_PAGES - pages.length);
+    const answers = await Promise.allSettled(batch.map((url) => http(url)));
+    for (const answer of answers) {
+      if (answer.status === "rejected") {
+        // A page robots.txt keeps to itself was never ours to read; anything else is a gap.
+        if (answer.reason?.code !== "robots_disallowed") missed = true;
+        continue;
+      }
+      const page = answer.value;
+      if (page.status < 200 || page.status >= 300 || new URL(page.url).origin !== origin) continue;
+      if (!/html/i.test(page.headers["content-type"] ?? "html")) continue;
+      // Pages often redirect to one login page, and single-page apps answer every path alike.
+      if ([home, ...pages].some((seen) => seen.url === page.url || seen.body === page.body)) continue;
+      pages.push(page);
+    }
+    if (missed) break; // Out of requests or time: the scripts need what's left.
+  }
+  return { pages, missed };
 }
 
 async function fetchScripts(
@@ -116,6 +158,52 @@ export function findScripts(html: string, pageUrl: string): { scripts: string[];
     }
   }
   return { scripts: [...new Set([...wanted, ...later])], inline };
+}
+
+/** Where keys and logins tend to live, best first. */
+const KEY_PAGES = [
+  /^(?:login|signin|logon|auth|account|dashboard|app|admin|portal)$/,
+  /^(?:checkout|cart|billing|payment|payments|subscribe|order|orders|signup|register)$/,
+  /^(?:pricing|plans|shop|store|products?|contact|demo|search|chat|upload)$/,
+];
+/** A GET to one of these might change something, or use up a one-time link. */
+const RISKY_WORD =
+  /^(?:logout|signout|logoff|delete|remove|add|unsubscribe|cancel|confirm|verify|activate|reset|download|export|callback|oauth|invite|token|api|cdn|cgi)$/;
+
+/** Same-origin pages worth reading, best first, at most one per section of the site. */
+export function findKeyPages(html: string, pageUrl: string): string[] {
+  const home = new URL(pageUrl);
+  let base = pageUrl;
+  let baseSeen = false;
+  const sections = new Map<string, { url: string; rank: number }>();
+
+  for (const { name, attributes } of readTags(html)) {
+    const href = attributes.get("href");
+    if (!href) continue;
+    if (name === "base" && !baseSeen) {
+      baseSeen = true;
+      base = resolveUrl(href, pageUrl)?.href ?? pageUrl;
+    }
+    if (name !== "a") continue;
+    const url = resolveUrl(href, base);
+    // A query can hold a one-time token or an instruction, so those links are left alone.
+    if (!url || url.origin !== home.origin || url.search) continue;
+    url.hash = "";
+    if (url.pathname === "/" || url.pathname === home.pathname || url.pathname.length > 200) continue;
+
+    const segments = url.pathname.toLowerCase().split("/").filter(Boolean);
+    const file = /\.([a-z0-9]+)$/.exec(segments[segments.length - 1] ?? "");
+    if (file && !/^(?:html?|php|aspx?|jsp)$/.test(file[1])) continue;
+    if (segments.some((segment) => /^(?=.*\d)[\w.~%-]{20,}$/.test(segment))) continue; // An id or token.
+    const words = segments.flatMap((segment) => [segment.replace(/\W|_/g, ""), ...segment.split(/[^a-z0-9]+/)]);
+    if (words.some((word) => RISKY_WORD.test(word))) continue;
+
+    const found = KEY_PAGES.findIndex((group) => words.some((word) => group.test(word)));
+    const rank = found < 0 ? KEY_PAGES.length : found;
+    const best = sections.get(segments[0]);
+    if (!best || rank < best.rank) sections.set(segments[0], { url: url.href, rank });
+  }
+  return [...sections.values()].sort((a, b) => a.rank - b.rank).map(({ url }) => url);
 }
 
 function resolveUrl(reference: string, base: string): URL | undefined {

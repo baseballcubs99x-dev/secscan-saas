@@ -1,3 +1,4 @@
+import { pagesOf } from "../context";
 import type { Check, RawFinding } from "../context";
 import { findKnownKeys, findNamedSecrets, type SecretMatch } from "./secretsPatterns";
 
@@ -19,7 +20,7 @@ interface Source {
 export const checkSecrets: Check = async (ctx) => {
   // Scripts first: an inline script is also in the page, and its own location
   // is the more useful one.
-  const sources: Source[] = [...ctx.bundles, { url: ctx.page.url, body: ctx.page.body }];
+  const sources: Source[] = [...ctx.bundles, ...pagesOf(ctx).map(({ url, body }) => ({ url, body }))];
 
   const found = new Map<string, { secret: SecretMatch; places: Set<string> }>();
   const add = (secret: SecretMatch, place: string) => {
@@ -44,9 +45,9 @@ export const checkSecrets: Check = async (ctx) => {
   const raws = [...found.keys()];
   return [...found.values()].map(({ secret, places }): RawFinding => {
     const urls = [...places];
-    // The page repeats its inline scripts, so it isn't a second place.
-    const inline = urls.some((url) => url.startsWith(`${ctx.page.url}#inline-`));
-    const others = urls.filter((url) => !(inline && url === ctx.page.url)).length - 1;
+    // A page repeats its inline scripts, so it isn't a second place.
+    const inlineOn = new Set(urls.filter((url) => url.includes("#inline-")).map((url) => url.split("#")[0]));
+    const others = urls.filter((url) => !inlineOn.has(url)).length - 1;
     const repeats =
       others > 0 ? ` It also appears in ${others} other ${others === 1 ? "place" : "places"}.` : "";
     return {

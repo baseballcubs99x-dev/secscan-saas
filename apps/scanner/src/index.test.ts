@@ -67,8 +67,8 @@ test("the report says whether the whole site was read", async (t) => {
     const http = { ...local(), limiter: new DomainLimiter(() => limit) };
     return (await scan(`http://site.test:${server.port}/`, { http })).coverage;
   };
-  assert.deepEqual(await coverageAt(10), { complete: false, scriptsFound: 13, scriptsChecked: 8 });
-  assert.deepEqual(await coverageAt(30), { complete: true, scriptsFound: 13, scriptsChecked: 13 });
+  assert.deepEqual(await coverageAt(10), { complete: false, pagesChecked: 1, scriptsFound: 13, scriptsChecked: 8 });
+  assert.deepEqual(await coverageAt(30), { complete: true, pagesChecked: 1, scriptsFound: 13, scriptsChecked: 13 });
 });
 
 test("rejects when no check could run", async (t) => {
@@ -164,4 +164,15 @@ test("end to end, wiring: the fixture's scripts reach the check in both modes", 
     await scan(`http://fixture.test:${server.port}/`, { mode, http: local(), checks: [["reads", reads]] });
     assert.ok(text.includes(FAKE_STRIPE) && text.includes(FAKE_AWS));
   }
+});
+
+test("end to end: a key only on a linked page is found, and located there", async (t) => {
+  const server = await serve(t, {
+    "/": html(`<a href="/checkout">Buy</a>`),
+    "/checkout": html(`<form action="login"></form><script>const k = "${FAKE_STRIPE}"</script>`),
+  });
+  const report = await scan(`http://fixture.test:${server.port}/`, { http: local() });
+  assert.equal(report.findings.length, 1);
+  assert.match(report.findings[0].location ?? "", /\/checkout#inline-1$/);
+  assert.doesNotMatch(report.findings[0].detail, /other place/);
 });
