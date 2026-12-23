@@ -172,7 +172,8 @@ test("end to end: a key only on a linked page is found, and located there", asyn
     "/checkout": html(`<form action="login"></form><script>const k = "${FAKE_STRIPE}"</script>`),
   });
   const report = await scan(`http://fixture.test:${server.port}/`, { http: local() });
-  assert.equal(report.findings.length, 1);
-  assert.match(report.findings[0].location ?? "", /\/checkout#inline-1$/);
-  assert.doesNotMatch(report.findings[0].detail, /other place/);
+  const secrets = report.findings.filter((f) => f.category === "exposed_secret");
+  assert.equal(secrets.length, 1);
+  assert.match(secrets[0].location ?? "", /\/checkout#inline-1$/);
+  assert.doesNotMatch(secrets[0].detail, /other place/);
 });

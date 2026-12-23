@@ -68,6 +68,13 @@ const EXPECTED: Record<
     subject: "/api/auth/login",
     title: "Check this: no rate limiting detected on /api/auth/login",
   },
+  no_clickjacking_protection: {
+    category: "other",
+    severity: "medium",
+    id: "other:frame:1",
+    subject: "https://app.test/",
+    title: "The page can be loaded in a frame by any other site",
+  },
   generic_secret: {
     category: "exposed_secret",
     severity: "medium",
@@ -125,7 +132,7 @@ test("sorts most severe first", () => {
   assert.deepEqual(severities, [
     ...Array(4).fill("critical"),
     ...Array(2).fill("high"),
-    ...Array(3).fill("medium"),
+    ...Array(4).fill("medium"),
     "low",
   ]);
 });

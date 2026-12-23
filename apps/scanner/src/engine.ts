@@ -1,4 +1,5 @@
 import type { Finding, FindingCategory, ScanReport, Severity } from "@secscan/shared/types";
+import { checkClickjacking } from "./checks/clickjacking";
 import { checkRateLimit } from "./checks/rateLimit";
 import { checkRoutes } from "./checks/routes";
 import { checkSecrets } from "./checks/secrets";
@@ -12,12 +13,16 @@ import { scoreFindings } from "./scoring";
 type NamedCheck = [name: string, check: Check];
 
 const CHECKS: Record<ScanMode, NamedCheck[]> = {
-  passive: [["secrets", checkSecrets]],
+  passive: [
+    ["secrets", checkSecrets],
+    ["clickjacking", checkClickjacking],
+  ],
   active: [
     ["secrets", checkSecrets],
     ["supabase", checkSupabase],
     ["routes", checkRoutes],
     ["rateLimit", checkRateLimit],
+    ["clickjacking", checkClickjacking],
   ],
 };
 

@@ -93,7 +93,9 @@ export type FindingKind =
   // checks/routes.ts
   | "unauthenticated_route"
   // checks/rateLimit.ts
-  | "no_rate_limit";
+  | "no_rate_limit"
+  // checks/clickjacking.ts
+  | "no_clickjacking_protection";
 
 export interface RawFinding {
   kind: FindingKind;

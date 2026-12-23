@@ -141,6 +141,21 @@ const RULES: Record<FindingKind, Rule> = {
     confirm: (f) =>
       `On a local or test copy, send more attempts to ${quote(f.subject)} than the limit allows and check that the extra ones get 429. Then check that a normal login still works.`,
   },
+  no_clickjacking_protection: {
+    severity: "medium",
+    slug: "frame",
+    title: () => "The page can be loaded in a frame by any other site",
+    problem: (f) =>
+      `${quote(f.subject)} sent neither an X-Frame-Options header nor a CSP frame-ancestors directive. ` +
+      "Another site can load it inside an invisible or disguised frame and trick a visitor into clicking something they didn't mean to (clickjacking).",
+    steps: () => [
+      "Send X-Frame-Options: DENY (or SAMEORIGIN if the site legitimately frames its own pages), or add frame-ancestors 'none' (or 'self') to the Content-Security-Policy header, on every page - not just the home page.",
+      "If the site is meant to be embedded by specific partner sites, use frame-ancestors with their exact origins instead of DENY.",
+      "Set it at the framework or edge-middleware level so new pages inherit it automatically, rather than per-route.",
+    ],
+    confirm: (f) =>
+      `Request ${quote(f.subject)} again and check for X-Frame-Options or a CSP with frame-ancestors in the response headers. Then try loading the page inside an <iframe> on a different origin and confirm the browser blocks it.`,
+  },
   generic_secret: {
     severity: "medium",
     slug: "generic",
