@@ -12,9 +12,14 @@ export const TEST_PASSWORD = "e2e-test-password-not-real";
 /** Signs up a brand-new account on /account and waits for the signed-in view. */
 export async function signUp(page: Page, email: string, password = TEST_PASSWORD): Promise<void> {
   await page.goto("/account");
+  // AuthForm defaults to sign-in mode; its mode toggle is itself a button
+  // whose accessible name *contains* "Sign up" ("Need an account? Sign
+  // up"), so an un-exact match clicks the toggle instead of ever
+  // submitting the form. Exact match on the real submit button avoids that.
+  await page.getByRole("button", { name: "Need an account? Sign up" }).click();
   await page.getByLabel("Email").fill(email);
   await page.getByLabel("Password").fill(password);
-  await page.getByRole("button", { name: "Sign up" }).click();
+  await page.getByRole("button", { name: "Sign up", exact: true }).click();
   // The local Supabase instance this suite runs against has email
   // confirmation turned off, so sign-up itself returns a session —
   // no inbox to check.
