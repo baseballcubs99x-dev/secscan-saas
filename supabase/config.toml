@@ -14,7 +14,7 @@ port = 54322
 [studio]
 enabled = false
 
-[inbucket]
+[local_smtp]
 enabled = false
 
 [storage]
@@ -23,9 +23,8 @@ enabled = false
 [auth]
 enabled = true
 site_url = "http://127.0.0.1:3100"
-# No real inbox in CI: a new e2e account gets a session immediately,
-# matching how apps/web/app/account/page.tsx's AuthForm is used here.
-enable_confirmations = false
 
 [auth.email]
+# No real inbox in CI: a new e2e account gets a session immediately,
+# matching how apps/web/app/account/page.tsx's AuthForm is used here.
 enable_confirmations = false
