@@ -93,7 +93,9 @@ export type FindingKind =
   // checks/routes.ts
   | "unauthenticated_route"
   // checks/rateLimit.ts
-  | "no_rate_limit";
+  | "no_rate_limit"
+  // checks/cors.ts
+  | "reflected_cors_origin";
 
 export interface RawFinding {
   kind: FindingKind;

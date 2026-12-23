@@ -68,6 +68,13 @@ const EXPECTED: Record<
     subject: "/api/auth/login",
     title: "Check this: no rate limiting detected on /api/auth/login",
   },
+  reflected_cors_origin: {
+    category: "other",
+    severity: "high",
+    id: "other:cors:1",
+    subject: "https://app.test/",
+    title: "Any website can read this page's response while a visitor is signed in",
+  },
   generic_secret: {
     category: "exposed_secret",
     severity: "medium",
@@ -124,7 +131,7 @@ test("sorts most severe first", () => {
   const severities = scoreFindings([...KINDS].reverse().map((k) => raw(k))).map((f) => f.severity);
   assert.deepEqual(severities, [
     ...Array(4).fill("critical"),
-    ...Array(2).fill("high"),
+    ...Array(3).fill("high"),
     ...Array(3).fill("medium"),
     "low",
   ]);

@@ -141,6 +141,23 @@ const RULES: Record<FindingKind, Rule> = {
     confirm: (f) =>
       `On a local or test copy, send more attempts to ${quote(f.subject)} than the limit allows and check that the extra ones get 429. Then check that a normal login still works.`,
   },
+  reflected_cors_origin: {
+    severity: "high",
+    slug: "cors",
+    title: () => "Any website can read this page's response while a visitor is signed in",
+    problem: (f) =>
+      `A request to ${quote(f.subject)} with an unrelated Origin header got it reflected straight back in ` +
+      "Access-Control-Allow-Origin, together with Access-Control-Allow-Credentials: true. The origin isn't " +
+      "checked against an allow-list - it's just copied back - so any other website can read this response " +
+      "using the visitor's own cookies or session.",
+    steps: () => [
+      "Replace the reflect-the-origin logic with a fixed allow-list of real front-end origins, and send Access-Control-Allow-Credentials: true only for an origin on that list.",
+      "For every other origin, either omit Access-Control-Allow-Origin entirely or send a fixed value with no credentials - never echo the request's Origin header unchecked.",
+      "Check every other route for the same reflect-and-allow-credentials pattern, not just this one.",
+    ],
+    confirm: (f) =>
+      `Send a request to ${quote(f.subject)} with Origin set to a domain you don't control and check that Access-Control-Allow-Origin is no longer that same value, or that credentials are no longer allowed for it. Then check that the real front end's own requests still work.`,
+  },
   generic_secret: {
     severity: "medium",
     slug: "generic",
