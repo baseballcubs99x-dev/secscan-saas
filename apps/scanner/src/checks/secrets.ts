@@ -1,6 +1,12 @@
 import type { Check, RawFinding } from "../context";
 import { findKnownKeys, findNamedSecrets, type SecretMatch } from "./secretsPatterns";
 
+/**
+ * Most distinct keys one scan reports. Real sites leak a handful; without a cap
+ * a hostile page full of fake keys could tie up the server for minutes.
+ */
+export const MAX_SECRETS = 100;
+
 interface Source {
   url: string;
   body: string;
@@ -19,7 +25,7 @@ export const checkSecrets: Check = async (ctx) => {
   const add = (secret: SecretMatch, place: string) => {
     const entry = found.get(secret.raw);
     if (entry) entry.places.add(place);
-    else found.set(secret.raw, { secret, places: new Set([place]) });
+    else if (found.size < MAX_SECRETS) found.set(secret.raw, { secret, places: new Set([place]) });
   };
 
   for (const { url, body } of sources) {

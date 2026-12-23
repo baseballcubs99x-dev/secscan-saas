@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import type { Bundle, FindingKind, RawFinding, ScanContext } from "../context";
-import { checkSecrets } from "./secrets";
+import { checkSecrets, MAX_SECRETS } from "./secrets";
 import { readSecretName } from "./secretsFilters";
 
 // Every key here is made up at runtime from a seeded generator, so no
@@ -290,4 +290,15 @@ test("stays fast on large and hostile scripts", async (t) => {
     assert.ok(findings.some((f) => f.kind === "stripe_live_key"), `${name}: key at the end found`);
     assert.ok(elapsed < 3000, `${name} took ${Math.round(elapsed)} ms`);
   }
+});
+
+test("caps the number of keys, so a page full of fake ones stays fast", async () => {
+  const known = Array.from({ length: 40_000 }, () => `"${key("sk_", "live_")}${random(24)}"`);
+  const named = Array.from({ length: 40_000 }, () => `apiSecret="${generic(30)}"`);
+  const started = performance.now();
+  const findings = await scan([[...named, ...known].join(";")]);
+  const elapsed = performance.now() - started;
+  assert.equal(findings.length, MAX_SECRETS);
+  assert.ok(findings.every((f) => f.kind === "stripe_live_key"), "known formats come first");
+  assert.ok(elapsed < 3000, `took ${Math.round(elapsed)} ms`);
 });

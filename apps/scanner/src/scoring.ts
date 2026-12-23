@@ -260,7 +260,7 @@ function cleanSubject(f: RawFinding): string {
     // A query string can hold a token, and long random path parts can be one.
     text = text
       .trim()
-      .replace(/[?#\s].*$/s, "")
+      .replace(/[?#\s][\s\S]*$/, "")
       .replace(/(?=[A-Za-z]*\d)(?=\d*[A-Za-z])[A-Za-z0-9]{32,}/g, "****");
   }
   return cleanText(text, MAX_SUBJECT) || "unnamed";
