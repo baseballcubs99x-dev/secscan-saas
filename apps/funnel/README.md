@@ -56,7 +56,22 @@ against the live database. No email is sent.
 
 ```bash
 npm test --workspace=apps/funnel
+npm run build --workspace=apps/funnel   # type check only
 ```
+
+## Record an opt-out
+
+When someone asks not to be emailed again, by replying "unsubscribe" or with
+their mail app's unsubscribe button (both land in the reply inbox):
+
+```bash
+npm run opt-out --workspace=apps/funnel -- someone@example.com another@example.com
+```
+
+Use the address we emailed, which can differ from the one they reply from. This
+saves to `apps/funnel/.data/ledger.json`, and is safe to use during a run. If any
+address is invalid, none are saved. It is a manual step: nothing reads the inbox
+for you.
 
 ## Going live
 
@@ -71,8 +86,9 @@ Everything to swap is in `src/index.ts`:
       mode here, because these owners haven't opted in
 - [ ] `reportLink`: always use `reportSaver` from `src/report.ts`, with the live
       `FUNNEL_WEB_BASE_URL`
-- [ ] `ledger`: `new Ledger(".data/ledger.json")`, so nobody is emailed twice
-      across runs. It holds email addresses and is gitignored
-- [ ] `send`: `resendSender(new Resend(key), from)`
-- [ ] Set `FUNNEL_POSTAL_ADDRESS`, and call `ledger.optOut(email)` for anyone
-      who replies "unsubscribe"
+- [ ] `ledger`: `new Ledger(LEDGER_PATH)`, so nobody is emailed twice across
+      runs and opt-outs count. It holds email addresses and is gitignored
+- [ ] `send`: `resendSender(new Resend(key), from, replyTo)`, with
+      `FUNNEL_SENDER_EMAIL` and `FUNNEL_REPLY_TO_EMAIL`. Someone has to read the
+      reply inbox
+- [ ] Set `FUNNEL_POSTAL_ADDRESS`, and [record every opt-out](#record-an-opt-out)

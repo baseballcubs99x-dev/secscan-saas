@@ -68,6 +68,9 @@ async function processLaunch(launch: Launch, options: FunnelOptions): Promise<Ou
     postalAddress: options.postalAddress,
   });
 
+  // The scan takes a while, and they may have opted out in the meantime.
+  if (ledger.hasOptedOut(to)) return "opted out";
+
   // Record before sending: if we crash midway, we'd rather miss one founder
   // than email them twice.
   ledger.record(to, launch.url);
