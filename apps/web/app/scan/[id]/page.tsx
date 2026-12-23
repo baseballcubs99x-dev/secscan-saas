@@ -11,16 +11,13 @@ const severityColor: Record<string, string> = {
   low: "#8ab4f8",
 };
 
+const SCAN_ID = /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
+
 export default async function ScanResultsPage({ params }: { params: { id: string } }) {
-  // A malformed id (not a valid scan link) should look like "not found," not
-  // crash to a raw error page — a stack trace is the last thing a visitor
-  // should see on a security product.
-  let record;
-  try {
-    record = await getScan(params.id);
-  } catch {
-    return notFound();
-  }
+  // A malformed id isn't a scan link. Any other failure must not look like one:
+  // a customer would think the report they paid for is gone.
+  if (!SCAN_ID.test(params.id)) return notFound();
+  const record = await getScan(params.id);
   if (!record) return notFound();
 
   const { report, unlocked } = record;

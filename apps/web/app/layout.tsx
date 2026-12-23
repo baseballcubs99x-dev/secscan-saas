@@ -52,8 +52,8 @@ export default function RootLayout({ children }: { children: ReactNode }) {
             opacity: 0.6,
           }}
         >
-          SecScan only reads what any visitor's browser can see — we never log in, touch your
-          database, or store your site's secrets.
+          The free scan only reads what any visitor's browser can see. We never store the secrets
+          we find.
         </footer>
       </body>
     </html>
