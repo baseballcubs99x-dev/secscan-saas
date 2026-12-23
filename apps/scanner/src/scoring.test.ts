@@ -47,6 +47,55 @@ const EXPECTED: Record<
     subject: "AWS key",
     title: "AWS access key ID exposed in client bundle",
   },
+  exposed_git_directory: {
+    category: "other",
+    severity: "high",
+    id: "other:git:1",
+    subject: "/.git/HEAD",
+    title: "The .git folder is publicly readable",
+  },
+  exposed_env_file: {
+    category: "other",
+    severity: "critical",
+    id: "other:env:1",
+    subject: "/.env",
+    title: "The .env file is publicly readable",
+  },
+  no_clickjacking_protection: {
+    category: "other",
+    severity: "medium",
+    id: "other:frame:1",
+    subject: "https://app.test/",
+    title: "The page can be loaded in a frame by any other site",
+  },
+  reflected_cors_origin: {
+    category: "other",
+    severity: "high",
+    id: "other:cors:1",
+    subject: "https://app.test/",
+    title: "Any website can read this page's response while a visitor is signed in",
+  },
+  github_token: {
+    category: "exposed_secret",
+    severity: "critical",
+    id: "exposed_secret:github:1",
+    subject: "GitHub token",
+    title: "GitHub token exposed in client bundle",
+  },
+  slack_token: {
+    category: "exposed_secret",
+    severity: "critical",
+    id: "exposed_secret:slack:1",
+    subject: "Slack token",
+    title: "Slack token exposed in client bundle",
+  },
+  private_key_pem: {
+    category: "exposed_secret",
+    severity: "critical",
+    id: "exposed_secret:pem:1",
+    subject: "private key",
+    title: "private key exposed in client bundle",
+  },
   supabase_table_readable: {
     category: "database_exposure",
     severity: "high",
@@ -67,20 +116,6 @@ const EXPECTED: Record<
     id: "missing_rate_limit:login:1",
     subject: "/api/auth/login",
     title: "Check this: no rate limiting detected on /api/auth/login",
-  },
-  exposed_git_directory: {
-    category: "other",
-    severity: "high",
-    id: "other:git:1",
-    subject: "/.git/HEAD",
-    title: "The .git folder is publicly readable",
-  },
-  exposed_env_file: {
-    category: "other",
-    severity: "critical",
-    id: "other:env:1",
-    subject: "/.env",
-    title: "The .env file is publicly readable",
   },
   generic_secret: {
     category: "exposed_secret",
@@ -137,9 +172,9 @@ test("unproven kinds say to check first", () => {
 test("sorts most severe first", () => {
   const severities = scoreFindings([...KINDS].reverse().map((k) => raw(k))).map((f) => f.severity);
   assert.deepEqual(severities, [
-    ...Array(5).fill("critical"),
-    ...Array(3).fill("high"),
-    ...Array(3).fill("medium"),
+    ...Array(8).fill("critical"),
+    ...Array(4).fill("high"),
+    ...Array(4).fill("medium"),
     "low",
   ]);
 });

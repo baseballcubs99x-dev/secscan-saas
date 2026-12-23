@@ -87,6 +87,9 @@ export type FindingKind =
   | "stripe_test_key"
   | "supabase_service_role"
   | "aws_access_key"
+  | "github_token"
+  | "slack_token"
+  | "private_key_pem"
   | "generic_secret"
   // checks/supabase.ts
   | "supabase_table_readable"
@@ -96,7 +99,11 @@ export type FindingKind =
   | "no_rate_limit"
   // checks/exposedFiles.ts
   | "exposed_git_directory"
-  | "exposed_env_file";
+  | "exposed_env_file"
+  // checks/clickjacking.ts
+  | "no_clickjacking_protection"
+  // checks/cors.ts
+  | "reflected_cors_origin";
 
 export interface RawFinding {
   kind: FindingKind;
