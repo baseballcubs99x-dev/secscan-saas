@@ -13,8 +13,8 @@ export interface ScanOptions {
  * Entry point P1 (web) and P3 (funnel) import.
  * Keep this signature stable — it's the contract between all three apps.
  *
- * Rejects when the page can't be read, so an empty report always means the
- * page was scanned and nothing was found.
+ * Rejects when the page can't be read. An empty report means nothing was found
+ * in what was read: check `coverage.complete` before calling a site clean.
  */
 export async function runScan(url: string, options: ScanOptions = {}): Promise<ScanReport> {
   // Only the mode is passed on: nothing else about the engine is adjustable from outside.

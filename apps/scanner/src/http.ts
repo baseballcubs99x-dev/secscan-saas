@@ -13,7 +13,7 @@ import type { RobotsPolicy } from "./robots";
 export const ROBOTS_AGENT = "SecScan";
 export const USER_AGENT = `${ROBOTS_AGENT}/0.1 (automated website security scanner)`;
 
-const DEFAULT_REQUESTS_PER_MINUTE = 10;
+const DEFAULT_REQUESTS_PER_MINUTE = 30;
 const MAX_REDIRECTS = 5;
 const REQUEST_TIMEOUT_MS = 8_000;
 const MAX_BODY_BYTES = 5 * 1024 * 1024;

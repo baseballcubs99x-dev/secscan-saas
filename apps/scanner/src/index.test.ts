@@ -5,6 +5,7 @@ import type { Finding } from "@secscan/shared/types";
 import type { Check, RawFinding, ScanContext } from "./context";
 import { scan } from "./engine";
 import { runScan } from "./index";
+import { DomainLimiter } from "./http";
 import { html, js, local, redirectTo, serve } from "./testSupport";
 import type { Routes } from "./testSupport";
 
@@ -50,8 +51,24 @@ test("one failing check doesn't lose the others, and its error isn't logged", as
   assert.equal(report.summary.categoryCounts.exposed_secret, 2);
   assert.equal(report.summary.highestSeverity, "high");
   assert.equal(warnings.length, 1);
+  assert.equal(report.coverage?.complete, false);
   assert.match(warnings[0], /two check failed/);
   assert.doesNotMatch(warnings[0], /planted-detail/);
+});
+
+test("the report says whether the whole site was read", async (t) => {
+  t.mock.method(console, "warn", () => {});
+  const names = Array.from({ length: 13 }, (_, i) => `/s${i}.js`);
+  const server = await serve(t, {
+    "/": html(names.map((name) => `<script src="${name}"></script>`).join("")),
+    ...Object.fromEntries(names.map((name) => [name, js("ok()")])),
+  });
+  const coverageAt = async (limit: number) => {
+    const http = { ...local(), limiter: new DomainLimiter(() => limit) };
+    return (await scan(`http://site.test:${server.port}/`, { http })).coverage;
+  };
+  assert.deepEqual(await coverageAt(10), { complete: false, scriptsFound: 13, scriptsChecked: 8 });
+  assert.deepEqual(await coverageAt(30), { complete: true, scriptsFound: 13, scriptsChecked: 13 });
 });
 
 test("rejects when no check could run", async (t) => {

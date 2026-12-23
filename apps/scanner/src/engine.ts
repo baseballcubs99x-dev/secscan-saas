@@ -34,7 +34,7 @@ export async function scan(url: string, options: EngineOptions = {}): Promise<Sc
   const mode: ScanMode = options.mode === "active" ? "active" : "passive";
   const target = parseTarget(url);
   const http = createHttpClient({ ...options.http, mode });
-  const { context, skippedScripts } = await collect(target, mode, http);
+  const { context, coverage } = await collect(target, mode, http);
 
   const finalUrl = new URL(context.page.url);
   if (mode === "active" && budgetDomain(finalUrl) !== budgetDomain(target)) {
@@ -43,8 +43,10 @@ export async function scan(url: string, options: EngineOptions = {}): Promise<Sc
       `${target.hostname} redirects to ${finalUrl.hostname}. An active scan needs that address instead.`,
     );
   }
-  if (skippedScripts > 0) {
-    console.warn(`[secscan] ${target.hostname}: ${skippedScripts} same-origin script(s) not checked`);
+  if (!coverage.complete) {
+    console.warn(
+      `[secscan] ${target.hostname}: partial scan, ${coverage.scriptsChecked} of ${coverage.scriptsFound} scripts read in full`,
+    );
   }
 
   // One at a time: the checks share the domain's budget, and rateLimit measures timing.
@@ -65,7 +67,13 @@ export async function scan(url: string, options: EngineOptions = {}): Promise<Sc
   }
 
   const findings = (options.score ?? scoreFindings)(raw);
-  return { url, scannedAt: new Date().toISOString(), findings, summary: summarize(findings) };
+  return {
+    url,
+    scannedAt: new Date().toISOString(),
+    findings,
+    summary: summarize(findings),
+    coverage: { ...coverage, complete: coverage.complete && failed === 0 },
+  };
 }
 
 function parseTarget(url: string): URL {
