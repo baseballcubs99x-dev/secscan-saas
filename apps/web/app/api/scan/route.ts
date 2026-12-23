@@ -1,24 +1,16 @@
 import { NextResponse } from "next/server";
 import { randomUUID } from "crypto";
-import type { ScanReport } from "@secscan/shared/types";
-import mockReport from "@secscan/shared/mock-report.json";
+import { runScan } from "@secscan/scanner";
+import { scanFailure } from "../../../lib/scanFailure";
 import { saveScan } from "../../../lib/store";
 import { getUserIdFromRequest } from "../../../lib/supabase";
 
-// TODO(Jake, once Jaden's checks land): swap this for
-//   import { runScan } from "@secscan/scanner";
-//   const report = await runScan(url);
-// Same ScanReport shape either way — nothing else on this route changes.
-async function fakeScan(url: string): Promise<ScanReport> {
-  return {
-    ...(mockReport as ScanReport),
-    url,
-    scannedAt: new Date().toISOString(),
-  };
-}
+// A scan can take about 15 seconds, longer than some hosts allow by default.
+export const maxDuration = 60;
 
 export async function POST(request: Request) {
-  const { url } = await request.json();
+  const body = await request.json().catch(() => null);
+  const url = body?.url;
 
   if (!url || typeof url !== "string") {
     return NextResponse.json({ error: "Missing url" }, { status: 400 });
@@ -34,7 +26,22 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: "Invalid url" }, { status: 400 });
   }
 
-  const report = await fakeScan(parsed.toString());
+  if (parsed.username || parsed.password) {
+    return NextResponse.json(
+      { error: "Remove the username and password from the link." },
+      { status: 400 }
+    );
+  }
+
+  let report;
+  try {
+    // Passive by default: it only reads what any visitor's browser would.
+    report = await runScan(parsed.toString());
+  } catch (error) {
+    const { message, status } = scanFailure(error);
+    return NextResponse.json({ error: message }, { status });
+  }
+
   const id = randomUUID();
   // Tagging with the signed-in user (if any) is optional — scanning never
   // requires an account; this just lets /account show it in history later.

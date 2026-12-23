@@ -18,24 +18,29 @@ export default function Home() {
 
     // Signing in is never required to scan — this just lets a signed-in
     // founder find this scan again later on /account.
-    const supabase = getSupabaseBrowser();
-    const session = supabase ? (await supabase.auth.getSession()).data.session : null;
+    try {
+      const supabase = getSupabaseBrowser();
+      const session = supabase ? (await supabase.auth.getSession()).data.session : null;
 
-    const res = await fetch("/api/scan", {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-        ...(session ? { Authorization: `Bearer ${session.access_token}` } : {}),
-      },
-      body: JSON.stringify({ url }),
-    });
-    const data = await res.json();
-    setLoading(false);
+      const res = await fetch("/api/scan", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          ...(session ? { Authorization: `Bearer ${session.access_token}` } : {}),
+        },
+        body: JSON.stringify({ url }),
+      });
+      const data = await res.json();
 
-    if (data.id) {
-      router.push(`/scan/${data.id}`);
-    } else {
-      setError(data.error ?? "Something went wrong");
+      if (data.id) {
+        router.push(`/scan/${data.id}`);
+      } else {
+        setError(data.error ?? "Something went wrong");
+      }
+    } catch {
+      setError("Something went wrong. Please try again.");
+    } finally {
+      setLoading(false);
     }
   }
 
@@ -83,7 +88,7 @@ export default function Home() {
           {loading ? "Scanning..." : "Scan my site"}
         </button>
       </form>
-      {error && <p style={{ color: "#ff4d4f" }}>{error}</p>}
+      {error && <p role="alert" style={{ color: "#ff4d4f" }}>{error}</p>}
     </main>
   );
 }

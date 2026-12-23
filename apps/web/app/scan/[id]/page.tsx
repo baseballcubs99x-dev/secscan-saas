@@ -49,7 +49,27 @@ export default async function ScanResultsPage({ params }: { params: { id: string
               </li>
             ))}
         </ul>
+        {teaser.summary.totalFindings === 0 && (
+          <p style={{ opacity: 0.8 }}>
+            We looked for secret keys in the site's public code. This scan doesn't test the
+            database, API routes or logins.
+          </p>
+        )}
       </div>
+
+      {teaser.coverage?.complete === false && (
+        <p
+          style={{
+            padding: 16,
+            border: "1px solid #ffc542",
+            borderRadius: 8,
+            marginTop: 16,
+          }}
+        >
+          <strong style={{ color: "#ffc542" }}>Partial scan.</strong> We couldn't check everything on
+          this site, so there may be problems this report doesn't show.
+        </p>
+      )}
 
       <div style={{ marginTop: 24 }}>
         {report.findings.map((finding) => (
