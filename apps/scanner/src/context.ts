@@ -7,7 +7,8 @@ import type { FindingCategory } from "@secscan/shared/types";
  */
 
 /**
- * passive: only reads the page and its same-origin scripts (the default).
+ * passive: only reads the page, a few key pages it links to and their
+ * same-origin scripts (the default).
  * active: also probes the database, API routes and login routes. Only for
  * sites whose owner has opted in.
  */
@@ -67,7 +68,15 @@ export interface ScanContext {
   mode: ScanMode;
   http: HttpClient;
   page: HttpResponse;
+  /** Key pages the first one links to, such as login or checkout. Same origin as `page`. */
+  extraPages?: HttpResponse[];
+  /** Scripts of every page read. */
   bundles: Bundle[];
+}
+
+/** Every page read, the one asked for first. */
+export function pagesOf(ctx: ScanContext): HttpResponse[] {
+  return [ctx.page, ...(ctx.extraPages ?? [])];
 }
 
 export type FindingKind =

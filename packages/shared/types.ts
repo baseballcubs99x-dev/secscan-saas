@@ -24,9 +24,11 @@ export interface Finding {
 
 /** How much of the site a scan managed to read. */
 export interface ScanCoverage {
-  /** False when something was skipped, so "no findings" isn't an all-clear. */
+  /** False when part of the pages below was skipped, so "no findings" isn't an all-clear. */
   complete: boolean;
-  /** Same-origin script files the page names, and how many were read in full. */
+  /** The page asked for plus the key pages it links to. Never the whole site. */
+  pagesChecked: number;
+  /** Same-origin script files those pages name, and how many were read in full. */
   scriptsFound: number;
   scriptsChecked: number;
 }
