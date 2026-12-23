@@ -1,9 +1,14 @@
 import { NextResponse } from "next/server";
 import { rescanScan } from "../../../../../lib/rescanAccess";
 
-// A passive re-scan takes about as long as the initial scan
-// (app/api/scan/route.ts) — same budget.
-export const maxDuration = 60;
+// Next's route config must be a static export, so this can't branch on
+// whether a given re-scan will run passive or active (see
+// rescanAccess.ts's depth-preserving fix) — use the active budget
+// unconditionally, same as PR #18's /deepen route, since an active re-scan
+// can take much longer than a passive one (up to the active DEADLINE_MS in
+// apps/scanner/src/http.ts, 5 minutes). A lower value here would have the
+// platform kill the function long before the scanner itself gives up.
+export const maxDuration = 300;
 
 /**
  * Manual "re-scan now": re-reads the same site and replaces the stored

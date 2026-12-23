@@ -4,7 +4,11 @@ import { isProductionEnv } from "../../../lib/env";
 import { getStripe } from "../../../lib/stripe";
 import { getAttributionSource } from "../../../lib/attribution";
 import { getUserIdFromRequest } from "../../../lib/supabase";
-import { getSubscriptionForUser, isSubscriptionActive, upsertSubscription } from "../../../lib/subscriptions";
+import {
+  getSubscriptionForUser,
+  hasUnresolvedSubscription,
+  upsertSubscription,
+} from "../../../lib/subscriptions";
 
 /** Which Stripe Price to sell, and in what mode. */
 const PLANS = {
@@ -63,11 +67,13 @@ export async function POST(request: Request, deps: CheckoutDeps = {}) {
   const origin = request.headers.get("origin") ?? new URL(request.url).origin;
   const stripe = getStripeClient();
 
-  // Never start a second subscription for someone who already has one —
-  // Stripe would happily create and bill a second, with no way to see or
-  // cancel the first one from this app. Send them to manage the existing
-  // one instead.
-  if (plan === "monthly" && isSubscriptionActive(existingSubscription)) {
+  // Never start a second subscription for someone who already has one
+  // Stripe is still billing (or trying to) — Stripe would happily create
+  // and bill a second, with no way to see or cancel the first one from
+  // this app. Send them to manage the existing one instead. "past_due"
+  // counts too: a failed-but-retrying payment is a real unresolved
+  // subscription, not a free slot for a second one.
+  if (plan === "monthly" && hasUnresolvedSubscription(existingSubscription)) {
     if (stripe && existingSubscription!.stripeCustomerId !== DEV_MODE_CUSTOMER_ID) {
       const portalSession = await stripe.billingPortal.sessions.create({
         customer: existingSubscription!.stripeCustomerId,

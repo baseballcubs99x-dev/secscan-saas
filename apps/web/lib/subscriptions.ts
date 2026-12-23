@@ -79,3 +79,16 @@ export async function getSubscriptionForUser(userId: string): Promise<Subscripti
 export function isSubscriptionActive(record: SubscriptionRecord | undefined): boolean {
   return record?.status === "active" || record?.status === "trialing";
 }
+
+/**
+ * Whether this is still a real, unresolved subscription at Stripe — not
+ * necessarily one that currently grants re-scans (see isSubscriptionActive),
+ * but one Stripe is still billing or trying to bill, so starting a second
+ * one would double-charge rather than replace it. "past_due" means a
+ * payment attempt failed and Stripe is retrying, not that the slot is free;
+ * only a subscription Stripe is done with (canceled, incomplete_expired,
+ * unpaid once Stripe gives up retrying) opens the way for a new one.
+ */
+export function hasUnresolvedSubscription(record: SubscriptionRecord | undefined): boolean {
+  return isSubscriptionActive(record) || record?.status === "past_due";
+}

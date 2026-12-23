@@ -195,6 +195,56 @@ test("plan=monthly in dev mode with an already-active subscription is refused, n
   }
 });
 
+test("plan=monthly in dev mode with a past_due subscription is also refused — a failed-but-retrying payment isn't a free slot", async () => {
+  const original = { NODE_ENV: env.NODE_ENV, STRIPE_SECRET_KEY: env.STRIPE_SECRET_KEY };
+  try {
+    delete env.STRIPE_SECRET_KEY;
+    env.NODE_ENV = "development";
+
+    const res = await POST(monthlyRequest(), {
+      getUserId: async () => "user-past-due",
+      getSubscription: async () => ({ ...activeSubscription("user-past-due"), status: "past_due" }),
+    });
+    const body = await res.json();
+
+    assert.equal(res.status, 409);
+    assert.match(body.error, /already have an active/i);
+  } finally {
+    restore(original);
+  }
+});
+
+test("plan=monthly with Stripe configured and a past_due subscription redirects to the billing portal, not a second checkout", async () => {
+  let checkoutCalled = false;
+  const fakeStripe = {
+    checkout: {
+      sessions: {
+        create: async () => {
+          checkoutCalled = true;
+          throw new Error("must not create a second checkout session");
+        },
+      },
+    },
+    billingPortal: {
+      sessions: {
+        create: async (args: Stripe.BillingPortal.SessionCreateParams) =>
+          ({ url: `https://billing.stripe.com/fake-session-for-${args.customer}` }) as Stripe.BillingPortal.Session,
+      },
+    },
+  } as unknown as Stripe;
+
+  const res = await POST(monthlyRequest(), {
+    getUserId: async () => "user-past-due-2",
+    getSubscription: async () => ({ ...activeSubscription("user-past-due-2"), status: "past_due" }),
+    getStripeClient: () => fakeStripe,
+  });
+  const body = await res.json();
+
+  assert.equal(res.status, 200);
+  assert.equal(body.url, "https://billing.stripe.com/fake-session-for-cus_existing");
+  assert.equal(checkoutCalled, false);
+});
+
 test("plan=monthly with Stripe configured and an already-active subscription redirects to the billing portal instead of creating a second subscription", async () => {
   let checkoutCalled = false;
   let portalArgs: Stripe.BillingPortal.SessionCreateParams | undefined;
