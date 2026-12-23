@@ -68,6 +68,20 @@ const EXPECTED: Record<
     subject: "/api/auth/login",
     title: "Check this: no rate limiting detected on /api/auth/login",
   },
+  exposed_git_directory: {
+    category: "other",
+    severity: "high",
+    id: "other:git:1",
+    subject: "/.git/HEAD",
+    title: "The .git folder is publicly readable",
+  },
+  exposed_env_file: {
+    category: "other",
+    severity: "critical",
+    id: "other:env:1",
+    subject: "/.env",
+    title: "The .env file is publicly readable",
+  },
   generic_secret: {
     category: "exposed_secret",
     severity: "medium",
@@ -123,8 +137,8 @@ test("unproven kinds say to check first", () => {
 test("sorts most severe first", () => {
   const severities = scoreFindings([...KINDS].reverse().map((k) => raw(k))).map((f) => f.severity);
   assert.deepEqual(severities, [
-    ...Array(4).fill("critical"),
-    ...Array(2).fill("high"),
+    ...Array(5).fill("critical"),
+    ...Array(3).fill("high"),
     ...Array(3).fill("medium"),
     "low",
   ]);

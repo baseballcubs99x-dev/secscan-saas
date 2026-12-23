@@ -1,4 +1,5 @@
 import type { Finding, FindingCategory, ScanReport, Severity } from "@secscan/shared/types";
+import { checkExposedFiles } from "./checks/exposedFiles";
 import { checkRateLimit } from "./checks/rateLimit";
 import { checkRoutes } from "./checks/routes";
 import { checkSecrets } from "./checks/secrets";
@@ -18,6 +19,7 @@ const CHECKS: Record<ScanMode, NamedCheck[]> = {
     ["supabase", checkSupabase],
     ["routes", checkRoutes],
     ["rateLimit", checkRateLimit],
+    ["exposedFiles", checkExposedFiles],
   ],
 };
 

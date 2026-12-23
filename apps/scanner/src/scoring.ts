@@ -141,6 +141,36 @@ const RULES: Record<FindingKind, Rule> = {
     confirm: (f) =>
       `On a local or test copy, send more attempts to ${quote(f.subject)} than the limit allows and check that the extra ones get 429. Then check that a normal login still works.`,
   },
+  exposed_git_directory: {
+    severity: "high",
+    slug: "git",
+    title: () => "The .git folder is publicly readable",
+    problem: (f) =>
+      `The site's .git folder answers requests directly at ${quote(f.subject)}, exposing the full commit history - ` +
+      "including anything ever committed, even a secret that was later removed.",
+    steps: () => [
+      "Tell me to rotate any secret that has ever been committed, even if it isn't in the code today - deleting it later doesn't remove it from history.",
+      "Block /.git/ at the web server or CDN (a 403, not a redirect), and confirm the deploy process never copies the .git folder into the public build output.",
+      "Check the deploy pipeline for how this happened - usually the build's output directory is the repo root instead of a dedicated build folder.",
+    ],
+    confirm: () =>
+      "Request /.git/HEAD again from a browser or curl and check that it now returns 403 or 404, not the file's contents.",
+  },
+  exposed_env_file: {
+    severity: "critical",
+    slug: "env",
+    title: () => "The .env file is publicly readable",
+    problem: (f) =>
+      `The site's .env file answers requests directly at ${quote(f.subject)}. These almost always hold live secrets ` +
+      "(database connection strings, API keys) in plain text, readable by anyone.",
+    steps: () => [
+      "Tell me to rotate every secret that file contains - treat all of them as already public.",
+      "Block .env at the web server or CDN (a 403, not a redirect), and confirm it isn't copied into the deployed build output.",
+      "Add .env to .gitignore if it isn't already, so it can't be committed and redeployed from source control by mistake.",
+    ],
+    confirm: () =>
+      "Request /.env again from a browser or curl and check that it now returns 403 or 404, not the file's contents.",
+  },
   generic_secret: {
     severity: "medium",
     slug: "generic",
