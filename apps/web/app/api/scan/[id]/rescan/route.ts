@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { rescanScan } from "../../../../../lib/rescanAccess";
+import { tryTakeRescanSlot, visitorKey } from "../../../../../lib/rateLimit";
 
 // Next's route config must be a static export, so this can't branch on
 // whether a given re-scan will run passive or active (see
@@ -18,6 +19,14 @@ export const maxDuration = 300;
  * an active re-scan subscription, since this is the feature it pays for.
  */
 export async function POST(request: Request, { params }: { params: { id: string } }) {
+  const waitMs = tryTakeRescanSlot(visitorKey(request));
+  if (waitMs > 0) {
+    return NextResponse.json(
+      { error: "Too many re-scans from this address — wait a bit and try again." },
+      { status: 429, headers: { "Retry-After": String(Math.ceil(waitMs / 1000)) } }
+    );
+  }
+
   const result = await rescanScan(request, params.id);
   if (result.status === 200) {
     return NextResponse.json({ teaser: result.teaser });
