@@ -2,6 +2,10 @@ import { NextResponse } from "next/server";
 import { verifyOwnership } from "@secscan/scanner";
 import { getUserIdFromRequest } from "../../../../../lib/supabase";
 
+// verifyOwnership's checkTag+checkFile make real network requests (with
+// redirects), which can take ~45-50s worst case.
+export const maxDuration = 60;
+
 /** Checks now whether the proof is in place, and if not, why. */
 export async function POST(request: Request) {
   const userId = await getUserIdFromRequest(request);

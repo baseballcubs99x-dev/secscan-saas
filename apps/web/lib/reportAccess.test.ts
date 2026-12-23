@@ -3,7 +3,7 @@ import { randomUUID } from "node:crypto";
 import { test } from "node:test";
 import mockReport from "@secscan/shared/mock-report.json";
 import type { ScanReport } from "@secscan/shared/types";
-import { saveScan, unlockScan, markOwnershipVerified } from "./store";
+import { saveScan, unlockScan, recordOwnershipVerified } from "./store";
 import { getUnlockedReport } from "./reportAccess";
 import type { ReportAccessDeps } from "./reportAccess";
 
@@ -13,16 +13,16 @@ import type { ReportAccessDeps } from "./reportAccess";
 const OWNER = "owner-123";
 const STRANGER = "stranger-456";
 
-async function seedScan(opts: { unlocked: boolean; verified?: boolean } = { unlocked: true }): Promise<string> {
+async function seedScan(opts: { unlocked: boolean; verifiedBy?: string } = { unlocked: true }): Promise<string> {
   const id = randomUUID();
   await saveScan(id, { ...(mockReport as ScanReport), scannedAt: new Date().toISOString() });
   if (opts.unlocked) {
     const ok = await unlockScan(id);
     assert.ok(ok, "seed scan must unlock");
   }
-  if (opts.verified) {
-    const ok = await markOwnershipVerified(id);
-    assert.ok(ok, "seed scan must mark verified");
+  if (opts.verifiedBy) {
+    const ok = await recordOwnershipVerified(id, opts.verifiedBy);
+    assert.ok(ok, "seed scan must record who verified it");
   }
   return id;
 }
@@ -77,12 +77,11 @@ test("paid but ownership unverified: the stranger who paid cannot see detail or 
 
 test("paid and ownership verified: the real owner sees the full report, and it's remembered", async () => {
   const id = await seedScan({ unlocked: true });
-  let remembered = false;
+  let remembered: { scanId: string; userId: string } | undefined;
   const result = await getUnlockedReport(request(), id, {
     ...depsFor(OWNER, true),
-    markOwnershipVerified: async (scanId) => {
-      assert.equal(scanId, id);
-      remembered = true;
+    recordOwnershipVerified: async (scanId, userId) => {
+      remembered = { scanId, userId };
       return true;
     },
   });
@@ -92,11 +91,11 @@ test("paid and ownership verified: the real owner sees the full report, and it's
     assert.ok(finding.detail);
     assert.ok(finding.fixPrompt);
   }
-  assert.equal(remembered, true, "a successful verification must be persisted");
+  assert.deepEqual(remembered, { scanId: id, userId: OWNER }, "a successful verification must be persisted against the verifying account");
 });
 
-test("once verified, later views skip verifyOwnership entirely — removing the proof doesn't revoke access", async () => {
-  const id = await seedScan({ unlocked: true, verified: true });
+test("once verified, later views by the same account skip verifyOwnership entirely — removing the proof doesn't revoke access", async () => {
+  const id = await seedScan({ unlocked: true, verifiedBy: OWNER });
   let checked = false;
   const result = await getUnlockedReport(request(), id, {
     getUserId: async () => OWNER,
@@ -108,6 +107,29 @@ test("once verified, later views skip verifyOwnership entirely — removing the 
   });
   assert.equal(result.status, 200);
   assert.equal(checked, false, "a remembered verification is never re-checked live");
+});
+
+test("a stranger retries after someone else verifies: still 403, never 200", async () => {
+  // Repro: stranger opens (403) -> owner proves (200) -> same stranger
+  // retries. verifiedBy is bound to OWNER, so a bare "was this ever
+  // verified" check must not let STRANGER through on retry.
+  const id = await seedScan({ unlocked: true, verifiedBy: OWNER });
+  let checked = false;
+  const result = await getUnlockedReport(request(), id, {
+    getUserId: async () => STRANGER,
+    verifyOwnership: async ({ url }) => {
+      checked = true;
+      return {
+        verified: false,
+        host: new URL(url).hostname,
+        problems: { tag: `${STRANGER} hasn't added the tag`, file: "no file", dns: "no record" },
+      };
+    },
+  });
+  assert.equal(result.status, 403);
+  if (result.status !== 403) throw new Error("unreachable");
+  assert.ok(!("report" in result));
+  assert.equal(checked, true, "a different caller is re-checked live, not waved through on someone else's record");
 });
 
 test("a misconfigured ownership check (e.g. SCANNER_OWNERSHIP_SECRET unset) fails clearly, never throws", async () => {
@@ -132,7 +154,7 @@ test("verifyOwnership is asked about the scan's own url, never one the caller su
       seen.push(url);
       return { verified: true, host: new URL(url).hostname, method: "tag" };
     },
-    markOwnershipVerified: async () => true,
+    recordOwnershipVerified: async () => true,
   });
   assert.deepEqual(seen, [(mockReport as ScanReport).url]);
 });

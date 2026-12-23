@@ -12,7 +12,9 @@ interface ScanRecord {
   report: ScanReport;
   unlocked: boolean;
   userId?: string;
-  ownershipVerified: boolean;
+  // The account id that proved ownership, not just whether *anyone* did —
+  // see lib/reportAccess.ts, which compares this to the current caller.
+  verifiedBy?: string;
 }
 
 // --- in-memory fallback -----------------------------------------------
@@ -33,7 +35,7 @@ export async function saveScan(id: string, report: ScanReport, userId?: string):
     if (error) throw new Error(`saveScan failed: ${error.message}`);
     return;
   }
-  memoryScans.set(id, { report, unlocked: false, userId, ownershipVerified: false });
+  memoryScans.set(id, { report, unlocked: false, userId });
 }
 
 export async function getScan(id: string): Promise<ScanRecord | undefined> {
@@ -41,7 +43,7 @@ export async function getScan(id: string): Promise<ScanRecord | undefined> {
   if (supabase) {
     const { data, error } = await supabase
       .from("scans")
-      .select("report, unlocked, user_id, ownership_verified")
+      .select("report, unlocked, user_id, verified_by")
       .eq("id", id)
       .maybeSingle();
     if (error) throw new Error(`getScan failed: ${error.message}`);
@@ -50,7 +52,7 @@ export async function getScan(id: string): Promise<ScanRecord | undefined> {
       report: data.report as ScanReport,
       unlocked: data.unlocked as boolean,
       userId: (data.user_id as string | null) ?? undefined,
-      ownershipVerified: Boolean(data.ownership_verified),
+      verifiedBy: (data.verified_by as string | null) ?? undefined,
     };
   }
   return memoryScans.get(id);
@@ -74,24 +76,26 @@ export async function updateScanReport(id: string, report: ScanReport): Promise<
 }
 
 /**
- * Remembers that this scan's site ownership has been proven, so a customer
- * doesn't need to keep the tag/file/DNS proof live forever to keep seeing
- * their own report — see lib/reportAccess.ts, which calls this once
- * verifyOwnership first succeeds and skips re-checking after.
+ * Remembers *which account* proved this scan's site ownership, so that
+ * account doesn't need to keep the tag/file/DNS proof live forever to keep
+ * seeing their own report — see lib/reportAccess.ts, which calls this once
+ * verifyOwnership first succeeds and compares `verifiedBy` to the caller
+ * on every later request, rather than treating "verified at all" as
+ * verified for everyone.
  */
-export async function markOwnershipVerified(id: string): Promise<boolean> {
+export async function recordOwnershipVerified(id: string, userId: string): Promise<boolean> {
   const supabase = getSupabaseAdmin();
   if (supabase) {
     const { error, count } = await supabase
       .from("scans")
-      .update({ ownership_verified: true }, { count: "exact" })
+      .update({ verified_by: userId }, { count: "exact" })
       .eq("id", id);
-    if (error) throw new Error(`markOwnershipVerified failed: ${error.message}`);
+    if (error) throw new Error(`recordOwnershipVerified failed: ${error.message}`);
     return (count ?? 0) > 0;
   }
   const record = memoryScans.get(id);
   if (!record) return false;
-  record.ownershipVerified = true;
+  record.verifiedBy = userId;
   return true;
 }
 
