@@ -33,6 +33,16 @@ npm run dev --workspace=apps/funnel
 This is a **dry run**: sample launches, the shared mock report, and emails
 printed to the terminal. It makes no network requests and can't send anything.
 
+To get working report links, set the same `FUNNEL_INTERNAL_SECRET` in
+`apps/web/.env.local` and the root `.env`, start `apps/web`, then run:
+
+```bash
+npm run dev --workspace=apps/funnel -- --save-reports
+```
+
+This saves the sample reports wherever `apps/web` stores scans, so don't use it
+against the live database. No email is sent.
+
 ```bash
 npm test --workspace=apps/funnel
 ```
@@ -48,7 +58,8 @@ Everything to swap is in `src/index.ts`:
 - [ ] `findContact`: `findContact` from `src/contact.ts`
 - [ ] `scan`: `runScan` from `@secscan/scanner`. Agree on a passive mode with
       Jaden first, so we don't probe sites whose owners haven't opted in
-- [ ] `reportLink`: save the scan in `apps/web` and link to its real id
+- [ ] `reportLink`: always use `reportSaver` from `src/report.ts`, with the live
+      `FUNNEL_WEB_BASE_URL`
 - [ ] `ledger`: `new Ledger(".data/ledger.json")`, so nobody is emailed twice
       across runs. It holds email addresses and is gitignored
 - [ ] `send`: `resendSender(new Resend(key), from)`
