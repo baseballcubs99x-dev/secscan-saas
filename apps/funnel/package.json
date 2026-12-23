@@ -5,6 +5,7 @@
   "main": "src/index.ts",
   "scripts": {
     "dev": "tsx src/index.ts",
+    "build": "tsc -p .",
     "test": "tsx --test src/*.test.ts"
   },
   "dependencies": {

@@ -54,6 +54,7 @@ against the live database. No email is sent.
 
 ```bash
 npm test --workspace=apps/funnel
+npm run build --workspace=apps/funnel   # type check only
 ```
 
 ## Going live
