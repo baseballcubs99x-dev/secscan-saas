@@ -55,6 +55,38 @@ export default function RootLayout({ children }: { children: ReactNode }) {
           The free scan only reads what any visitor's browser can see. We never store the secrets
           we find.
         </footer>
+        <style>{`
+          a, .btn-link {
+            transition: color 0.15s ease, opacity 0.15s ease;
+          }
+          a:hover, .btn-link:hover {
+            opacity: 0.8;
+          }
+          a:focus-visible, button:focus-visible, input:focus-visible {
+            outline: 2px solid #4c7cf2;
+            outline-offset: 2px;
+          }
+          .btn-primary {
+            transition: background 0.15s ease, transform 0.05s ease;
+          }
+          .btn-primary:hover:not(:disabled) {
+            background: #628bf5;
+          }
+          .btn-primary:active:not(:disabled) {
+            transform: translateY(1px);
+          }
+          .btn-primary:disabled {
+            opacity: 0.7;
+            cursor: default;
+          }
+          .scan-card {
+            transition: border-color 0.15s ease, background 0.15s ease;
+          }
+          .scan-card:hover, .scan-card:focus-visible {
+            border-color: #4c7cf2 !important;
+            background: #11141c;
+          }
+        `}</style>
       </body>
     </html>
   );

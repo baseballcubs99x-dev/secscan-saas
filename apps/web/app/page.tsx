@@ -4,6 +4,7 @@ import { useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { getSupabaseBrowser } from "../lib/supabaseBrowser";
+import { inputStyle } from "../lib/theme";
 
 export default function Home() {
   const router = useRouter();
@@ -63,20 +64,12 @@ export default function Home() {
           placeholder="https://your-app.com"
           value={url}
           onChange={(e) => setUrl(e.target.value)}
-          style={{
-            width: "100%",
-            padding: 12,
-            fontSize: 16,
-            borderRadius: 8,
-            border: "1px solid #2a2d35",
-            background: "#161922",
-            color: "#e8eaed",
-            boxSizing: "border-box",
-          }}
+          style={inputStyle}
         />
         <button
           type="submit"
           disabled={loading}
+          className="btn-primary"
           style={{
             marginTop: 12,
             padding: "12px 24px",

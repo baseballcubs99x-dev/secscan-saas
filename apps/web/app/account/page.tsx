@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 import type { Session } from "@supabase/supabase-js";
 import { getSupabaseBrowser } from "../../lib/supabaseBrowser";
+import { severityColor, inputStyle, labelStyle, buttonStyle, linkButtonStyle } from "../../lib/theme";
 
 interface ScanSummary {
   id: string;
@@ -13,13 +14,6 @@ interface ScanSummary {
   totalFindings: number;
   highestSeverity: string | null;
 }
-
-const severityColor: Record<string, string> = {
-  critical: "#ff4d4f",
-  high: "#ff8c42",
-  medium: "#ffc542",
-  low: "#8ab4f8",
-};
 
 export default function AccountPage() {
   const supabase = getSupabaseBrowser();
@@ -103,7 +97,11 @@ function AuthForm() {
         {mode === "sign-in" ? "Sign in to see your scan history." : "Create an account to save your scans."}
       </p>
       <form onSubmit={handleSubmit}>
+        <label htmlFor="account-email" style={labelStyle}>
+          Email
+        </label>
         <input
+          id="account-email"
           type="email"
           required
           placeholder="you@example.com"
@@ -111,22 +109,27 @@ function AuthForm() {
           onChange={(e) => setEmail(e.target.value)}
           style={inputStyle}
         />
+        <label htmlFor="account-password" style={{ ...labelStyle, marginTop: 12 }}>
+          Password
+        </label>
         <input
+          id="account-password"
           type="password"
           required
           minLength={6}
           placeholder="password"
           value={password}
           onChange={(e) => setPassword(e.target.value)}
-          style={{ ...inputStyle, marginTop: 8 }}
+          style={inputStyle}
         />
-        <button type="submit" disabled={loading} style={buttonStyle}>
+        <button type="submit" disabled={loading} style={buttonStyle} className="btn-primary">
           {loading ? "Working…" : mode === "sign-in" ? "Sign in" : "Sign up"}
         </button>
       </form>
       <button
         onClick={() => setMode(mode === "sign-in" ? "sign-up" : "sign-in")}
-        style={{ marginTop: 12, background: "none", border: "none", color: "#8ab4f8", cursor: "pointer" }}
+        className="btn-link"
+        style={linkButtonStyle}
       >
         {mode === "sign-in" ? "Need an account? Sign up" : "Already have an account? Sign in"}
       </button>
@@ -157,7 +160,8 @@ function ScanHistory({ session }: { session: Session }) {
         Signed in as {session.user.email}.{" "}
         <button
           onClick={() => supabase.auth.signOut()}
-          style={{ background: "none", border: "none", color: "#8ab4f8", cursor: "pointer" }}
+          className="btn-link"
+          style={{ ...linkButtonStyle, marginTop: 0, display: "inline" }}
         >
           Sign out
         </button>
@@ -175,6 +179,7 @@ function ScanHistory({ session }: { session: Session }) {
         <Link
           key={scan.id}
           href={`/scan/${scan.id}`}
+          className="scan-card"
           style={{
             display: "block",
             padding: 16,
@@ -205,25 +210,3 @@ function ScanHistory({ session }: { session: Session }) {
     </div>
   );
 }
-
-const inputStyle: React.CSSProperties = {
-  width: "100%",
-  padding: 12,
-  fontSize: 16,
-  borderRadius: 8,
-  border: "1px solid #2a2d35",
-  background: "#161922",
-  color: "#e8eaed",
-  boxSizing: "border-box",
-};
-
-const buttonStyle: React.CSSProperties = {
-  marginTop: 12,
-  padding: "12px 24px",
-  fontSize: 16,
-  background: "#4c7cf2",
-  color: "white",
-  border: "none",
-  borderRadius: 8,
-  cursor: "pointer",
-};

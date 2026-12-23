@@ -3,13 +3,7 @@ import Link from "next/link";
 import { getScan } from "../../../lib/store";
 import { toTeaser } from "@secscan/shared/types";
 import UnlockButton from "./UnlockButton";
-
-const severityColor: Record<string, string> = {
-  critical: "#ff4d4f",
-  high: "#ff8c42",
-  medium: "#ffc542",
-  low: "#8ab4f8",
-};
+import { severityColor } from "../../../lib/theme";
 
 const SCAN_ID = /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
 
