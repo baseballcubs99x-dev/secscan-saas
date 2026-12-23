@@ -1,9 +1,28 @@
+import type { Metadata } from "next";
 import type { ReactNode } from "react";
 import Link from "next/link";
+import { siteUrl } from "../lib/site";
 
-export const metadata = {
-  title: "SecScan — find what your AI-built app is leaking",
-  description: "Paste a URL, get a severity-ranked security report in 15 seconds.",
+const title = "SecScan — find what your AI-built app is leaking";
+const description =
+  "Paste a URL, get a severity-ranked security report in 15 seconds.";
+
+export const metadata: Metadata = {
+  metadataBase: new URL(siteUrl),
+  title,
+  description,
+  openGraph: {
+    title,
+    description,
+    url: siteUrl,
+    siteName: "SecScan",
+    type: "website",
+  },
+  twitter: {
+    card: "summary_large_image",
+    title,
+    description,
+  },
 };
 
 const fontStack =
