@@ -58,7 +58,7 @@ test("founders who asked get results for each app, even a clean one", async () =
 });
 
 test("a clean but partial scan says so", async () => {
-  const coverage = { complete: false, scriptsFound: 9, scriptsChecked: 4 };
+  const coverage = { complete: false, pagesChecked: 1, scriptsFound: 9, scriptsChecked: 4 };
   const { sent, outcomes } = run(`name,url,email\nClean,${CLEAN},jo@one.example`, {
     scan: async (url) => ({ ...(await sampleScan(url)), coverage }),
   });

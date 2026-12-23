@@ -4,6 +4,7 @@ import { useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { getSupabaseBrowser } from "../lib/supabaseBrowser";
+import { inputStyle } from "../lib/theme";
 
 export default function Home() {
   const router = useRouter();
@@ -53,8 +54,8 @@ export default function Home() {
       </p>
       <h1>Is your AI-built app leaking secrets?</h1>
       <p style={{ opacity: 0.8 }}>
-        Paste your URL. We'll check it for exposed API keys, open admin routes and other
-        vibe-coding mistakes in about 15 seconds — free, no signup.
+        Paste your URL. We'll check your site's public code for exposed API keys and other
+        secrets in about 15 seconds. Free, no signup.
       </p>
       <form onSubmit={handleSubmit}>
         <input
@@ -63,20 +64,12 @@ export default function Home() {
           placeholder="https://your-app.com"
           value={url}
           onChange={(e) => setUrl(e.target.value)}
-          style={{
-            width: "100%",
-            padding: 12,
-            fontSize: 16,
-            borderRadius: 8,
-            border: "1px solid #2a2d35",
-            background: "#161922",
-            color: "#e8eaed",
-            boxSizing: "border-box",
-          }}
+          style={inputStyle}
         />
         <button
           type="submit"
           disabled={loading}
+          className="btn-primary"
           style={{
             marginTop: 12,
             padding: "12px 24px",
@@ -125,13 +118,19 @@ export default function Home() {
         </h2>
         <ul style={{ opacity: 0.85, lineHeight: 1.8, paddingLeft: 20 }}>
           <li>API keys and secrets exposed in client-side code</li>
-          <li>Database and backend misconfigurations reachable from the public internet</li>
-          <li>Admin and debug routes left open without authentication</li>
-          <li>Rate limiting gaps that let anyone hammer your endpoints</li>
+        </ul>
+        {/* Only the active scan checks these. Move them up once customers can run one here. */}
+        <p style={{ opacity: 0.6, fontSize: 14, marginBottom: 0 }}>
+          Coming soon, for sites you prove you own:
+        </p>
+        <ul style={{ opacity: 0.6, fontSize: 14, lineHeight: 1.8, paddingLeft: 20, marginTop: 4 }}>
+          <li>Database tables anyone can read</li>
+          <li>API routes that return data without a login</li>
+          <li>Login routes with no limit on attempts</li>
         </ul>
         <p style={{ opacity: 0.6, fontSize: 14 }}>
           The free scan only reads your site's public pages, the same way a visitor's browser
-          would — see your full, severity-ranked report (with exact fixes) for $29.
+          would. If it finds something, the full report with exact fixes is $29.
         </p>
       </div>
 
