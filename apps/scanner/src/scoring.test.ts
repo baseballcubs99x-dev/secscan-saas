@@ -73,7 +73,7 @@ const EXPECTED: Record<
     severity: "high",
     id: "other:cors:1",
     subject: "https://app.test/",
-    title: "Any website can read this page's response while a visitor is signed in",
+    title: "Other websites may be able to read this page as a signed-in visitor",
   },
   github_token: {
     category: "exposed_secret",

@@ -100,3 +100,15 @@ test("a budget_exhausted error doesn't throw", async () => {
   const { ctx } = setup(() => new ScanHttpError("budget_exhausted", "out of budget"));
   assert.deepEqual(await checkCors(ctx), []);
 });
+
+test("doesn't follow redirects, so the probe stays on the scanned site", async () => {
+  const { ctx, calls } = setup(() => ({
+    status: 302,
+    headers: {
+      "access-control-allow-origin": "https://cors-probe.invalid",
+      "access-control-allow-credentials": "true",
+    },
+  }));
+  assert.deepEqual(await checkCors(ctx), []);
+  assert.equal(calls[0].followRedirects, false);
+});

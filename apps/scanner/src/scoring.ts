@@ -131,7 +131,7 @@ const RULES: Record<FindingKind, Rule> = {
     slug: "frame",
     title: () => "The page can be loaded in a frame by any other site",
     problem: (f) =>
-      `${quote(f.subject)} sent neither an X-Frame-Options header nor a CSP frame-ancestors directive. ` +
+      `${quote(f.subject)} sent no X-Frame-Options header or CSP frame-ancestors directive that stops other sites from framing it. ` +
       "Another site can load it inside an invisible or disguised frame and trick a visitor into clicking something they didn't mean to (clickjacking).",
     steps: () => [
       "Send X-Frame-Options: DENY (or SAMEORIGIN if the site legitimately frames its own pages), or add frame-ancestors 'none' (or 'self') to the Content-Security-Policy header, on every page - not just the home page.",
@@ -144,12 +144,12 @@ const RULES: Record<FindingKind, Rule> = {
   reflected_cors_origin: {
     severity: "high",
     slug: "cors",
-    title: () => "Any website can read this page's response while a visitor is signed in",
+    title: () => "Other websites may be able to read this page as a signed-in visitor",
     problem: (f) =>
       `A request to ${quote(f.subject)} with an unrelated Origin header got it reflected straight back in ` +
       "Access-Control-Allow-Origin, together with Access-Control-Allow-Credentials: true. The origin isn't " +
-      "checked against an allow-list - it's just copied back - so any other website can read this response " +
-      "using the visitor's own cookies or session.",
+      "checked against an allow-list - it's just copied back - so another website may be able to read this response " +
+      "using the visitor's own session, unless the login cookie is SameSite=Lax or Strict.",
     steps: () => [
       "Replace the reflect-the-origin logic with a fixed allow-list of real front-end origins, and send Access-Control-Allow-Credentials: true only for an origin on that list.",
       "For every other origin, either omit Access-Control-Allow-Origin entirely or send a fixed value with no credentials - never echo the request's Origin header unchecked.",

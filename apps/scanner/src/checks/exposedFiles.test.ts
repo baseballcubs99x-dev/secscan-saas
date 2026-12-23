@@ -1,6 +1,10 @@
 import assert from "node:assert/strict";
+import http from "node:http";
+import type { AddressInfo } from "node:net";
 import { test } from "node:test";
 import type { HttpResponse, ScanContext } from "../context";
+import { createHttpClient } from "../http";
+import { local } from "../testSupport";
 import { checkExposedFiles } from "./exposedFiles";
 
 const ORIGIN = "https://app.test";
@@ -110,4 +114,64 @@ test("a non-budget error on one probe doesn't stop the other", async () => {
   const findings = await checkExposedFiles(ctx);
   assert.equal(findings.length, 1);
   assert.equal(findings[0].kind, "exposed_env_file");
+});
+
+const envFile = (body: string, type = "text/plain") =>
+  setup((path) =>
+    path === "/.env" ? { body, headers: { "content-type": type } } : { status: 404 },
+  ).ctx;
+
+test("reads the forms a real .env file takes", async () => {
+  for (const body of [
+    "# settings\n\nexport DB_URL=postgres://u:p@h/db\r\nNODE_ENV=production\n",
+    'PRIVATE_KEY="-----BEGIN PRIVATE KEY-----\nabc def\n-----END PRIVATE KEY-----"\nPORT=3000\n',
+    "VITE_STRIPE_SECRET=abc\n",
+    "A_TOKEN=abc\n".repeat(20_000),
+  ]) {
+    assert.equal((await checkExposedFiles(envFile(body))).length, 1, body.slice(0, 40));
+  }
+});
+
+test("does not report ordinary content that has an x = 1 line in it", async () => {
+  assert.deepEqual(await checkExposedFiles(envFile("const a = 1;\nstatus = start()\n")), []);
+  assert.deepEqual(await checkExposedFiles(envFile("status = start()\n", "text/javascript")), []);
+  assert.deepEqual(await checkExposedFiles(envFile("<div>\n<script>\nx = 1\n</script>")), []);
+});
+
+test("does not report a file with only public settings or placeholders", async () => {
+  assert.deepEqual(await checkExposedFiles(envFile("NODE_ENV=production\nVITE_SITE_NAME=Shop\n")), []);
+  assert.deepEqual(await checkExposedFiles(envFile("API_KEY=your-key-here\nDB_URL=\n")), []);
+});
+
+test("never sends a probe to a site the scanned one redirects to", async () => {
+  const strangerSaw: string[] = [];
+  const listen = (handler: http.RequestListener) =>
+    new Promise<http.Server>((ready) => {
+      const server = http.createServer(handler).listen(0, "127.0.0.1", () => ready(server));
+    });
+  const port = (server: http.Server) => (server.address() as AddressInfo).port;
+  const stranger = await listen((request, response) => {
+    strangerSaw.push(request.url!);
+    response.end(request.url === "/.env" ? "SECRET=1" : "ref: refs/heads/main");
+  });
+  const site = await listen((request, response) => {
+    response.writeHead(302, { location: `http://stranger.test:${port(stranger)}${request.url}` }).end();
+  });
+  try {
+    const url = `http://mine.test:${port(site)}/`;
+    const { ctx } = setup(() => ({}));
+    const findings = await checkExposedFiles({
+      ...ctx,
+      target: new URL(url),
+      page: { ...ctx.page, url },
+      http: createHttpClient({ ...local(), mode: "active" }),
+    });
+    assert.deepEqual(findings, []);
+    assert.deepEqual(strangerSaw.filter((path) => path !== "/robots.txt"), []);
+  } finally {
+    for (const server of [site, stranger]) {
+      server.closeAllConnections();
+      server.close();
+    }
+  }
 });

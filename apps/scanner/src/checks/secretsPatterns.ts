@@ -110,11 +110,11 @@ const KNOWN: KnownPattern[] = [
     },
   },
   {
-    // Classic PATs (ghp_), OAuth (gho_), server-to-server (ghs_), refresh (ghr_):
+    // Classic PATs (ghp_), OAuth (gho_), app user (ghu_), server (ghs_), refresh (ghr_):
     // fixed-length. Fine-grained PATs (github_pat_) are longer and self-delimited
     // by an underscore before the random part, same shape as sk_org_live_ above.
     regex: new RegExp(
-      `${START}(gh[pors]_)([A-Za-z0-9]{36,255})(?![A-Za-z0-9_-])|${START}(github_pat_)([A-Za-z0-9_]{20,255})(?![A-Za-z0-9_-])`,
+      `${START}(gh[oprsu]_)([A-Za-z0-9]{36,255})(?![A-Za-z0-9_-])|${START}(github_pat_)([A-Za-z0-9_]{20,255})(?![A-Za-z0-9_-])`,
       "g",
     ),
     read: (match) => {
@@ -139,17 +139,31 @@ const KNOWN: KnownPattern[] = [
 /**
  * A PEM-encoded private key block. Unlike the patterns above, its body is
  * base64 wrapped across lines, not a single quoted token, so it needs its
- * own shape rather than fitting ASSIGN/QUOTE. Bounded length keeps one
- * attempt linear even on a hostile multi-megabyte page.
+ * own shape rather than fitting ASSIGN/QUOTE. The body stops at the next
+ * BEGIN: without that, a page of BEGINs with no END takes many seconds, and
+ * the scan's own time limit can't interrupt a regular expression.
  */
-const PEM_BLOCK = /-----BEGIN ([A-Z0-9 ]*PRIVATE KEY)-----([\s\S]{1,20000}?)-----END \1-----/g;
+const PEM_BLOCK =
+  /-----BEGIN ([A-Z0-9 ]{0,30}PRIVATE KEY)-----((?:(?!-----BEGIN)[\s\S]){1,20000}?)-----END \1-----/g;
+
+/**
+ * Whether a block holds real base64. The placeholder words used for other keys
+ * don't work here: a long random body can contain `xxxx` by chance, and every
+ * OpenSSH key has a run of A's.
+ */
+function isPemBody(body: string): boolean {
+  const base64 = body
+    .replace(/(?:Proc-Type|DEK-Info): [^\n\\]*/g, "")
+    // Line breaks, real or escaped, and the quotes of a string split over lines.
+    .replace(/\\+[nrt]|[\s"'`\\,]/g, "");
+  return /^[A-Za-z0-9+/]{56,}={0,2}\+?$/.test(base64) && !/x{8}/i.test(base64) && new Set(base64).size >= 20;
+}
 
 export function findPemKeys(text: string): SecretMatch[] {
   const found: SecretMatch[] = [];
   for (const match of text.matchAll(PEM_BLOCK)) {
     const [raw, label, body] = match;
-    // A doc/placeholder block says so in plain words instead of real base64.
-    if (!/[A-Za-z0-9+/]{32,}/.test(body) || isPlaceholder(body.replace(/\s/g, ""))) continue;
+    if (!isPemBody(body)) continue;
     found.push({
       kind: "private_key_pem",
       label: `${label.replace(/\s*PRIVATE KEY$/, "") || "Private"} key`.trim() + " (PEM)",

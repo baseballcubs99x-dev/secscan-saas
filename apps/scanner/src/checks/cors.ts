@@ -20,11 +20,14 @@ export const checkCors: Check = async (ctx) => {
     response = await ctx.http(ctx.page.url, {
       method: "GET",
       headers: { origin: PROBE_ORIGIN },
+      followRedirects: false,
     });
   } catch (error) {
     if (!(error instanceof ScanHttpError)) throw error;
     return [];
   }
+
+  if (response.status >= 300 && response.status < 400) return [];
 
   const allowOrigin = response.headers["access-control-allow-origin"];
   const allowCredentials = response.headers["access-control-allow-credentials"];
@@ -38,9 +41,9 @@ export const checkCors: Check = async (ctx) => {
       detail:
         "A request with an unrelated Origin header got it reflected straight back in " +
         "Access-Control-Allow-Origin, together with Access-Control-Allow-Credentials: true. " +
-        "This means any website, not just this one's own front end, can read this response " +
-        "while a visitor is signed in - the origin isn't being checked against an allow-list, " +
-        "just copied back.",
+        "The origin isn't being checked against an allow-list, just copied back, so another website " +
+        "may be able to read this response as a signed-in visitor. Browsers block that when the login " +
+        "cookie is SameSite=Lax or Strict, so check how the site's cookies are set.",
       location: ctx.page.url,
     },
   ];

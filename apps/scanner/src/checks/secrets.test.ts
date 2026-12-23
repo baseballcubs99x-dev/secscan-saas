@@ -310,6 +310,7 @@ test("caps the number of keys, so a page full of fake ones stays fast", async ()
 const laterPrefixed: Array<[string, FindingKind, string, () => string]> = [
   ["GitHub classic PAT", "github_token", "ghp_", () => random(36)],
   ["GitHub OAuth", "github_token", "gho_", () => random(36)],
+  ["GitHub app user", "github_token", "ghu_", () => random(36)],
   ["GitHub fine-grained PAT", "github_token", "github_pat_", () => random(22) + "_" + random(59)],
   [
     "Slack bot token",
@@ -366,4 +367,33 @@ test("a PEM block whose body is a placeholder is not reported", async () => {
     "-----BEGIN PRIVATE KEY-----\nyour-private-key-here\n-----END PRIVATE KEY-----",
   ]);
   assert.deepEqual(findings, []);
+});
+
+test("finds private keys whose body looks like a placeholder by chance", async () => {
+  // Every OpenSSH key starts with this, including the run of A's.
+  const openSsh = "b3BlbnNzaC1rZXktdjEAAAAABG5vbmUAAAAEbm9uZQAAAAAAAAABAAAAMwAAAAtzc2gtZW";
+  for (const [label, start] of [["OPENSSH PRIVATE KEY", openSsh], ["PRIVATE KEY", "MIIExxxxYOUR"]]) {
+    const raw = `-----BEGIN ${label}-----\n${start}\n${pemBody(4)}\n-----END ${label}-----\n`;
+    for (const source of [raw, JSON.stringify({ private_key: raw }), JSON.stringify(JSON.stringify(raw))]) {
+      const findings = await scan([source]);
+      assert.deepEqual(findings.map((f) => f.kind), ["private_key_pem"], label);
+      assertHidden(findings, raw, start);
+    }
+  }
+});
+
+test("masked-out example keys are not reported", async () => {
+  for (const body of ["MIIE" + "x".repeat(200), "MIIEvQIBADANBg...", "A".repeat(200)]) {
+    assert.deepEqual(await scan([`-----BEGIN PRIVATE KEY-----\n${body}\n-----END PRIVATE KEY-----`]), []);
+  }
+});
+
+test("a page of unfinished private keys can't tie up the scanner", async () => {
+  for (const piece of ["-----BEGIN PRIVATE KEY-----\n", "-----BEGIN PRIVATE KEY-----" + "A".repeat(20_000)]) {
+    const page = piece.repeat(Math.ceil((5 * 1024 * 1024) / piece.length));
+    const started = performance.now();
+    assert.deepEqual(await scan([page]), []);
+    const elapsed = performance.now() - started;
+    assert.ok(elapsed < 3000, `took ${Math.round(elapsed)} ms`);
+  }
 });

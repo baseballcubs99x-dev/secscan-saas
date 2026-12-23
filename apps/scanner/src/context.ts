@@ -18,6 +18,8 @@ export interface HttpRequest {
   method?: "GET" | "HEAD" | "POST";
   headers?: Record<string, string>;
   body?: string;
+  /** False returns a redirect as it is, so the request can't reach another site. */
+  followRedirects?: boolean;
 }
 
 export interface HttpResponse {
