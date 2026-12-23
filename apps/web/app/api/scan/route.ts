@@ -4,11 +4,19 @@ import { runScan } from "@secscan/scanner";
 import { scanFailure } from "../../../lib/scanFailure";
 import { saveScan } from "../../../lib/store";
 import { getUserIdFromRequest } from "../../../lib/supabase";
+import { logError } from "../../../lib/errorLog";
 
 // A scan can take about 15 seconds, longer than some hosts allow by default.
 export const maxDuration = 60;
 
-export async function POST(request: Request) {
+export interface ScanDeps {
+  runScan?: typeof runScan;
+  saveScan?: (id: string, report: Awaited<ReturnType<typeof runScan>>, userId?: string) => Promise<void>;
+}
+
+export async function POST(request: Request, deps: ScanDeps = {}) {
+  const runScanFn = deps.runScan ?? runScan;
+  const saveScanFn = deps.saveScan ?? saveScan;
   const body = await request.json().catch(() => null);
   const url = body?.url;
 
@@ -36,9 +44,9 @@ export async function POST(request: Request) {
   let report;
   try {
     // Passive by default: it only reads what any visitor's browser would.
-    report = await runScan(parsed.toString());
+    report = await runScanFn(parsed.toString());
   } catch (error) {
-    const { message, status } = scanFailure(error);
+    const { message, status } = await scanFailure(error);
     return NextResponse.json({ error: message }, { status });
   }
 
@@ -46,7 +54,14 @@ export async function POST(request: Request) {
   // Tagging with the signed-in user (if any) is optional — scanning never
   // requires an account; this just lets /account show it in history later.
   const userId = await getUserIdFromRequest(request);
-  await saveScan(id, report, userId);
+  try {
+    await saveScanFn(id, report, userId);
+  } catch (error) {
+    // The scan itself succeeded but the result never made it to storage —
+    // the visitor gets nothing to look at, so this needs to be seen.
+    await logError("scan", error, { scanId: id });
+    return NextResponse.json({ error: "We scanned that site but couldn't save the report. Try again." }, { status: 500 });
+  }
 
   return NextResponse.json({ id });
 }

@@ -106,6 +106,28 @@ test("missing id is rejected before any lookup", async () => {
   assert.equal(res.status, 400);
 });
 
+test("when getScan throws (e.g. a DB error), logs it and returns 500", async () => {
+  const loggedErrors: unknown[] = [];
+  const originalConsoleError = console.error;
+  console.error = (...args: unknown[]) => {
+    loggedErrors.push(args);
+  };
+  try {
+    const res = await POST(request("any-id"), {
+      getScan: async () => {
+        throw new Error("supabase is down");
+      },
+    });
+    const body = await res.json();
+
+    assert.equal(res.status, 500);
+    assert.match(body.error, /couldn't look up/i);
+    assert.ok(loggedErrors.length > 0, "expected the failure to be logged somewhere");
+  } finally {
+    console.error = originalConsoleError;
+  }
+});
+
 function restore(original: { NODE_ENV: string | undefined; STRIPE_SECRET_KEY: string | undefined }) {
   if (original.NODE_ENV === undefined) delete env.NODE_ENV;
   else env.NODE_ENV = original.NODE_ENV;
