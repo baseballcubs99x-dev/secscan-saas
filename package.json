@@ -1,0 +1,13 @@
+{
+  "name": "secscan-saas",
+  "private": true,
+  "workspaces": [
+    "apps/*",
+    "packages/*"
+  ],
+  "scripts": {
+    "dev:web": "npm run dev --workspace=apps/web",
+    "dev:scanner": "npm run dev --workspace=apps/scanner",
+    "dev:funnel": "npm run dev --workspace=apps/funnel"
+  }
+}

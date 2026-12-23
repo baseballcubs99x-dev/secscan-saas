@@ -1,0 +1,19 @@
+{
+  "name": "@secscan/funnel",
+  "version": "0.1.0",
+  "private": true,
+  "main": "src/index.ts",
+  "scripts": {
+    "dev": "tsx src/index.ts"
+  },
+  "dependencies": {
+    "@secscan/scanner": "*",
+    "@secscan/shared": "*",
+    "resend": "^3.2.0"
+  },
+  "devDependencies": {
+    "tsx": "^4.7.0",
+    "typescript": "^5.4.0",
+    "@types/node": "^20.11.0"
+  }
+}

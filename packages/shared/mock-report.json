@@ -1,0 +1,44 @@
+{
+  "url": "https://example-launch.app",
+  "scannedAt": "2026-12-23T00:00:00.000Z",
+  "findings": [
+    {
+      "id": "exposed_secret:openai:1",
+      "category": "exposed_secret",
+      "severity": "critical",
+      "title": "OpenAI API key exposed in client bundle",
+      "detail": "sk-proj-AB12************************",
+      "fixPrompt": "Move this OpenAI call server-side (an API route), delete it from any client-bundled file, and rotate the key in your OpenAI dashboard now.",
+      "location": "/_next/static/chunks/app/page-ab12.js"
+    },
+    {
+      "id": "database_exposure:supabase:1",
+      "category": "database_exposure",
+      "severity": "high",
+      "title": "Supabase anon key can read the 'users' table",
+      "detail": "Anon key allowed SELECT on 'users' (row count only, not fetched).",
+      "fixPrompt": "Add a Row Level Security policy on 'users' that restricts SELECT to auth.uid() = id, and confirm RLS is enabled (not just a policy with no enforcement).",
+      "location": "Supabase anon key found in /_next/static/chunks/app/layout-cd34.js"
+    },
+    {
+      "id": "missing_rate_limit:login:1",
+      "category": "missing_rate_limit",
+      "severity": "medium",
+      "title": "No rate limiting detected on /api/auth/login",
+      "detail": "5 sequential requests all returned within normal latency with no 429/backoff.",
+      "fixPrompt": "Add rate limiting (e.g. Upstash Ratelimit or a middleware counter) keyed on IP + email for /api/auth/login.",
+      "location": "/api/auth/login"
+    }
+  ],
+  "summary": {
+    "totalFindings": 3,
+    "categoryCounts": {
+      "exposed_secret": 1,
+      "database_exposure": 1,
+      "missing_auth": 0,
+      "missing_rate_limit": 1,
+      "other": 0
+    },
+    "highestSeverity": "critical"
+  }
+}
