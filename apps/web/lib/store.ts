@@ -22,12 +22,12 @@ globalForStore.__secscanScans = memoryScans;
 
 // --- public API ---------------------------------------------------------
 
-export async function saveScan(id: string, report: ScanReport): Promise<void> {
+export async function saveScan(id: string, report: ScanReport, userId?: string): Promise<void> {
   const supabase = getSupabaseAdmin();
   if (supabase) {
     const { error } = await supabase
       .from("scans")
-      .insert({ id, url: report.url, report, unlocked: false });
+      .insert({ id, url: report.url, report, unlocked: false, user_id: userId ?? null });
     if (error) throw new Error(`saveScan failed: ${error.message}`);
     return;
   }

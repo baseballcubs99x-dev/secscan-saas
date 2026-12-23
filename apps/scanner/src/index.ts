@@ -1,50 +1,22 @@
-import type { ScanReport, Finding, FindingCategory, Severity } from "@secscan/shared/types";
+import type { ScanReport } from "@secscan/shared/types";
+import type { ScanMode } from "./context";
+import { scan } from "./engine";
+
+export type { ScanMode } from "./context";
+
+export interface ScanOptions {
+  /** Default "passive". Use "active" only for a site whose owner has opted in. */
+  mode?: ScanMode;
+}
 
 /**
  * Entry point P1 (web) and P3 (funnel) import.
  * Keep this signature stable — it's the contract between all three apps.
  *
- * TODO(Jaden): wire in the real checks from ./checks/*. For now this
- * returns an empty report so the other two apps can build against a real
- * function call instead of a hardcoded mock file.
+ * Rejects when the page can't be read, so an empty report always means the
+ * page was scanned and nothing was found.
  */
-export async function runScan(url: string): Promise<ScanReport> {
-  const findings: Finding[] = [
-    // TODO: await checkSecrets(url)
-    // TODO: await checkSupabase(url)
-    // TODO: await checkRoutes(url)
-    // TODO: await checkRateLimit(url)
-  ];
-
-  return {
-    url,
-    scannedAt: new Date().toISOString(),
-    findings,
-    summary: summarize(findings),
-  };
-}
-
-function summarize(findings: Finding[]) {
-  const categoryCounts: Record<FindingCategory, number> = {
-    exposed_secret: 0,
-    database_exposure: 0,
-    missing_auth: 0,
-    missing_rate_limit: 0,
-    other: 0,
-  };
-  let highestSeverity: Severity | null = null;
-  const order: Severity[] = ["low", "medium", "high", "critical"];
-
-  for (const f of findings) {
-    categoryCounts[f.category]++;
-    if (!highestSeverity || order.indexOf(f.severity) > order.indexOf(highestSeverity)) {
-      highestSeverity = f.severity;
-    }
-  }
-
-  return {
-    totalFindings: findings.length,
-    categoryCounts,
-    highestSeverity,
-  };
+export async function runScan(url: string, options: ScanOptions = {}): Promise<ScanReport> {
+  // Only the mode is passed on: nothing else about the engine is adjustable from outside.
+  return scan(url, { mode: options.mode });
 }

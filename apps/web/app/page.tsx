@@ -2,6 +2,8 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
+import Link from "next/link";
+import { getSupabaseBrowser } from "../lib/supabaseBrowser";
 
 export default function Home() {
   const router = useRouter();
@@ -14,9 +16,17 @@ export default function Home() {
     setLoading(true);
     setError(null);
 
+    // Signing in is never required to scan — this just lets a signed-in
+    // founder find this scan again later on /account.
+    const supabase = getSupabaseBrowser();
+    const session = supabase ? (await supabase.auth.getSession()).data.session : null;
+
     const res = await fetch("/api/scan", {
       method: "POST",
-      headers: { "Content-Type": "application/json" },
+      headers: {
+        "Content-Type": "application/json",
+        ...(session ? { Authorization: `Bearer ${session.access_token}` } : {}),
+      },
       body: JSON.stringify({ url }),
     });
     const data = await res.json();
@@ -31,6 +41,11 @@ export default function Home() {
 
   return (
     <main style={{ maxWidth: 640, margin: "80px auto", fontFamily: "sans-serif" }}>
+      <p style={{ textAlign: "right" }}>
+        <Link href="/account" style={{ color: "#8ab4f8" }}>
+          Account
+        </Link>
+      </p>
       <h1>Is your AI-built app leaking secrets?</h1>
       <p style={{ opacity: 0.8 }}>Paste your URL. We'll scan it in 15 seconds.</p>
       <form onSubmit={handleSubmit}>
