@@ -1,4 +1,4 @@
-import type { Finding } from "@secscan/shared/types";
+import type { Check } from "../context";
 
 /**
  * TODO(Jaden): send a handful (5-10) of sequential requests to any
@@ -6,6 +6,6 @@ import type { Finding } from "@secscan/shared/types";
  * or return 429. Keep this gentle — a handful of requests, then stop; this
  * is a detection check, not a stress test.
  */
-export async function checkRateLimit(_url: string): Promise<Finding[]> {
+export const checkRateLimit: Check = async (_ctx) => {
   return [];
-}
+};

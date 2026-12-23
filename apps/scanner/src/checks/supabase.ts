@@ -1,4 +1,4 @@
-import type { Finding } from "@secscan/shared/types";
+import type { Check } from "../context";
 
 /**
  * TODO(Jaden): if a Supabase project URL + anon key are both found
@@ -7,6 +7,6 @@ import type { Finding } from "@secscan/shared/types";
  * orders). If it succeeds, report the table name and a row COUNT only —
  * never fetch or store actual row contents.
  */
-export async function checkSupabase(_url: string): Promise<Finding[]> {
+export const checkSupabase: Check = async (_ctx) => {
   return [];
-}
+};

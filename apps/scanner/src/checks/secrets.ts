@@ -1,4 +1,4 @@
-import type { Finding } from "@secscan/shared/types";
+import type { Check } from "../context";
 
 /**
  * TODO(Jaden): fetch `url`, find same-origin JS bundle URLs, fetch those,
@@ -8,6 +8,6 @@ import type { Finding } from "@secscan/shared/types";
  * IMPORTANT: mask any match before putting it in `detail` — e.g.
  * `sk_live_AB12...****` — never the full key.
  */
-export async function checkSecrets(_url: string): Promise<Finding[]> {
+export const checkSecrets: Check = async (_ctx) => {
   return [];
-}
+};
