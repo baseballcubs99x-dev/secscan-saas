@@ -62,6 +62,46 @@ test("a file proves it, also next to another account's code", async (t) => {
   assert.equal((await verifyOwnership({ url, accountId: "eve" }, deps())).verified, false);
 });
 
+test("a tag in the home page's head proves it, for that account only", async (t) => {
+  const routes: Routes = {};
+  const server = await serve(t, routes);
+  const url = `http://site.test:${server.port}/deep/page`;
+  const tagFor = (accountId: string) => ownershipInstructions({ url, accountId }, deps()).tag.html;
+  routes["/"] = html(`<!doctype html><html><head><title>a < b</title><script>x("<div>")</script>
+    ${tagFor("bob")}${tagFor("ann").replace(">", " />")}</head><body>hi</body></html>`);
+  assert.deepEqual(await verifyOwnership({ url, accountId: "ann" }, deps()), { verified: true, host: "site.test", method: "tag" });
+  const eve = await verifyOwnership({ url, accountId: "eve" }, deps());
+  assert.ok(!eve.verified);
+  assert.match(eve.problems.tag, /different code/);
+});
+
+test("a tag anywhere a visitor could put one doesn't count", async (t) => {
+  const routes: Routes = {};
+  const server = await serve(t, routes);
+  const url = `http://site.test:${server.port}/`;
+  const { html: tag } = ownershipInstructions({ url, accountId: "ann" }, deps()).tag;
+  const other = await serve(t, { "/": html(`<head>${tag}</head>`) });
+  const cases: [Routes[string], RegExp][] = [
+    [html(`<head></head><body>${tag}</body>`), /isn't on the home page/],
+    [html(`<div>comment</div>${tag}`), /isn't on the home page/],
+    [html(`<head><title>${tag}</title><!-- ${tag} --><script>"${tag}"</script></head>`), /isn't on the home page/],
+    [{ status: 404, body: `<head>${tag}</head>` }, /status 404/],
+    [redirectTo(`http://other.test:${other.port}/`), /different site/],
+  ];
+  for (const [route, reason] of cases) {
+    routes["/"] = route;
+    const result = await verifyOwnership({ url, accountId: "ann" }, deps());
+    assert.ok(!result.verified);
+    assert.match(result.problems.tag, reason);
+  }
+});
+
+test("the prompt carries the exact tag", () => {
+  const { tag } = api.ownershipInstructions({ url: "https://example.com", accountId: "ann" });
+  assert.match(tag.html, /^<meta name="secscan-verification" content="[\w-]{43}">$/);
+  assert.ok(tag.prompt.includes(`\n${tag.html}\n`) && tag.prompt.includes("example.com"));
+});
+
 test("a DNS record proves it, also when it arrives in pieces", async (t) => {
   const server = await serve(t, {});
   const url = `http://site.test:${server.port}/`;
@@ -102,7 +142,7 @@ test("nothing else counts as proof, and the reason is given", async (t) => {
   assert.match(blocked.problems.dns, /Try again/);
 });
 
-test("no proof, no probing: only the proof file is ever requested", async (t) => {
+test("no proof, no probing: only the home page and the proof file are requested", async (t) => {
   const routes: Routes = { "/": html(`<script>fetch("/api/users")</script>`), "/api/users": "[]" };
   const server = await serve(t, routes);
   const request = { url: `http://site.test:${server.port}/`, accountId: "ann" };
@@ -111,7 +151,7 @@ test("no proof, no probing: only the proof file is ever requested", async (t) =>
     assert.equal(error.result.verified, false);
     return true;
   });
-  assert.deepEqual(server.requests, ["GET /robots.txt", `GET ${PATH}`]);
+  assert.deepEqual([...server.requests].sort(), ["GET /", `GET ${PATH}`, "GET /robots.txt"]);
 
   routes[PATH] = proofFor(request.url);
   const report = await runVerifiedScan(request, deps());

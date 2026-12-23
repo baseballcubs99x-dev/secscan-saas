@@ -83,7 +83,7 @@ import { ownershipInstructions, OwnershipError, runVerifiedScan, verifyOwnership
 
 const request = { url, accountId: user.id }; // the id from the session, never from the request body
 
-ownershipInstructions(request); // what to show: a file to upload or a DNS record to add
+ownershipInstructions(request); // what to show: `tag.prompt` first, a file or DNS record as other ways
 await verifyOwnership(request); // for a "Check now" button; `problems` says what's wrong
 await runVerifiedScan(request); // checks again, then runs the active scan
 ```
@@ -94,7 +94,10 @@ await runVerifiedScan(request); // checks again, then runs the active scan
 - The code is tied to one account and one exact host. Proof for `example.com`
   doesn't cover `www.example.com` or `app.example.com`. If the site redirects
   to another host, `runVerifiedScan` rejects and names the address to use.
-- A file can hold several codes, one per line.
+- `tag.prompt` is the easy way: the customer pastes it into the AI tool that
+  built the site (Lovable, Cursor), publishes, and presses "Check now".
+- The tag must be in the `<head>` the server sends. A page can hold several
+  tags, and a file several codes, one per line.
 
 ## Severity
 
