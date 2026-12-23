@@ -1,0 +1,30 @@
+# Local-only Supabase config for the apps/web e2e suite (see
+# apps/web/e2e/README.md). `supabase start` uses this to run a throwaway
+# Postgres + GoTrue + PostgREST stack in Docker and apply
+# supabase/migrations/*.sql — never points at a real project.
+project_id = "secscan-saas-e2e"
+
+[api]
+enabled = true
+port = 54321
+
+[db]
+port = 54322
+
+[studio]
+enabled = false
+
+[local_smtp]
+enabled = false
+
+[storage]
+enabled = false
+
+[auth]
+enabled = true
+site_url = "http://127.0.0.1:3100"
+
+[auth.email]
+# No real inbox in CI: a new e2e account gets a session immediately,
+# matching how apps/web/app/account/page.tsx's AuthForm is used here.
+enable_confirmations = false

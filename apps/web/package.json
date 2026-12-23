@@ -6,21 +6,23 @@
     "dev": "next dev",
     "build": "next build",
     "start": "next start",
-    "test": "tsx --test \"**/*.test.ts\""
+    "test": "tsx --test \"**/*.test.ts\"",
+    "test:e2e": "playwright test"
   },
   "dependencies": {
     "@secscan/scanner": "*",
     "@secscan/shared": "*",
+    "@supabase/supabase-js": "^2.43.0",
     "next": "^14.2.0",
     "react": "^18.3.0",
     "react-dom": "^18.3.0",
-    "@supabase/supabase-js": "^2.43.0",
     "stripe": "^15.0.0"
   },
   "devDependencies": {
-    "typescript": "^5.4.0",
+    "@playwright/test": "^1.66.1",
     "@types/node": "^20.11.0",
     "@types/react": "^18.3.0",
-    "tsx": "^4.7.0"
+    "tsx": "^4.7.0",
+    "typescript": "^5.4.0"
   }
 }

@@ -10,3 +10,10 @@ build/
 next-env.d.ts
 # funnel send history: contains founders' email addresses
 apps/funnel/.data/
+*.tsbuildinfo
+
+# Playwright (apps/web/e2e)
+apps/web/test-results/
+apps/web/playwright-report/
+apps/web/blob-report/
+apps/web/playwright/.cache/

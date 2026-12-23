@@ -1,0 +1,28 @@
+<!DOCTYPE html>
+<!--
+  E2E scan target. apps/scanner refuses to scan loopback/private addresses
+  (SSRF guard — see apps/scanner/src/http.ts's isPublicAddress), so the e2e
+  suite can't point runScan() at a local fixture server. Instead this file is
+  committed to the repo and fetched from raw.githubusercontent.com, pinned to
+  the commit under test (see e2e/scanTarget.ts) — a real, public, stable URL
+  with no external service dependency.
+
+  The planted "secret" is a fabricated, inert string shaped like an AWS
+  access key id (AKIA + 16 base32 characters) — not a real credential, and
+  not AWS's well-known "AKIAIOSFODNN7EXAMPLE" doc placeholder either, which
+  apps/scanner's own isPlaceholder() filter deliberately ignores (it matches
+  "example"). It matches apps/scanner's aws_access_key pattern, giving a
+  deterministic single "high" severity finding to assert against.
+-->
+<html lang="en">
+  <head>
+    <title>e2e fixture: leaky site</title>
+  </head>
+  <body>
+    <h1>Totally real startup</h1>
+    <script>
+      const cfg = { key: "AKIAZQ3MKJ7VD2LH4YRW" };
+      console.log("configured", cfg.key);
+    </script>
+  </body>
+</html>

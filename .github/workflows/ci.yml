@@ -1,0 +1,79 @@
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        workspace: [apps/web, apps/scanner, apps/funnel]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm install
+      - run: npm run build --workspace=${{ matrix.workspace }}
+      - run: npm test --workspace=${{ matrix.workspace }}
+
+  # Separate job: needs Docker (for a local Supabase) and a browser install
+  # that the unit-test jobs above don't, and a failure here shouldn't block
+  # on or be blocked by them. See apps/web/e2e/README.md for what this
+  # covers and the infra decisions behind it.
+  e2e:
+    runs-on: ubuntu-latest
+    env:
+      # Test-only: signs the site-ownership proof codes (see
+      # apps/scanner/src/ownership.ts). Not a real secret — this run's app
+      # never gets a real proof published against it (apps/web/e2e/README.md),
+      # so the only thing this value needs to do is exist and be long enough
+      # that verifyOwnership() returns a real "not verified" instead of
+      # throwing on a misconfigured secret.
+      SCANNER_OWNERSHIP_SECRET: "e2e-ci-only-not-a-real-secret-0123456789abcdef"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm install
+      - uses: supabase/setup-cli@v1
+        with:
+          version: latest
+      - name: Start local Supabase and export its env vars
+        run: |
+          supabase start
+
+          # `supabase status` right after `start` has been reported to come
+          # back incomplete (e.g. https://stackoverflow.com/q/78188818) even
+          # though `start` is supposed to wait for every service — so poll
+          # until it actually reports an API_URL instead of trusting that.
+          STATUS=""
+          for i in $(seq 1 30); do
+            STATUS="$(supabase status -o env)"
+            echo "$STATUS" | grep -q '^API_URL=' && break
+            echo "Supabase not ready yet, retrying ($i/30)..."
+            sleep 2
+          done
+          echo "$STATUS" | grep -q '^API_URL=' || { echo "::error::supabase status never reported API_URL"; exit 1; }
+
+          {
+            echo "NEXT_PUBLIC_SUPABASE_URL=$(echo "$STATUS" | grep '^API_URL=' | cut -d= -f2- | tr -d '\"')"
+            echo "NEXT_PUBLIC_SUPABASE_ANON_KEY=$(echo "$STATUS" | grep '^ANON_KEY=' | cut -d= -f2- | tr -d '\"')"
+            echo "SUPABASE_SERVICE_ROLE_KEY=$(echo "$STATUS" | grep '^SERVICE_ROLE_KEY=' | cut -d= -f2- | tr -d '\"')"
+          } >> "$GITHUB_ENV"
+      - name: Install Playwright's browser
+        run: npx playwright install --with-deps chromium
+        working-directory: apps/web
+      - run: npm run test:e2e --workspace=apps/web
+      - uses: actions/upload-artifact@v4
+        if: ${{ !cancelled() }}
+        with:
+          name: playwright-report
+          path: apps/web/playwright-report/
+          retention-days: 14
+      - if: always()
+        run: supabase stop --no-backup
