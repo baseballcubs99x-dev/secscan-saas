@@ -5,6 +5,8 @@
 export interface Launch {
   name: string;
   url: string;
+  /** Public address for the founder, if we have one. */
+  contactEmail?: string;
 }
 
 export async function getTodaysProductHuntLaunches(): Promise<Launch[]> {
