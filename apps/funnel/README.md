@@ -17,7 +17,10 @@ categories (same as the free-tier teaser `apps/web` shows).
       public API (not connected yet, see "Going live")
 - [ ] `src/sources/indieHackers.ts` — same, for IH
 - [x] `src/contact.ts` — find a contact email from the launch's own site (not
-      connected yet, see "Going live")
+      connected yet, see "Going live"). Skips a site if a page it reads asks not
+      to get marketing email. That's a best-effort text check in English, not a
+      legal guarantee. Uses the scanner's web client, so it follows `robots.txt` and
+      never reaches private networks
 - [x] `src/email.ts` — render the "we found N issues" email from a
       `ScanReport` teaser
 - [x] `src/send.ts` — send via Resend, rate-limited, deduped (not wired up yet)
