@@ -3,6 +3,8 @@ export interface Launch {
   url: string;
   /** Public address for the founder, if we have one. */
   contactEmail?: string;
+  /** They asked for this check, so they get their results even if we find nothing. */
+  requested?: boolean;
 }
 
 const ENDPOINT = "https://api.producthunt.com/v2/api/graphql";

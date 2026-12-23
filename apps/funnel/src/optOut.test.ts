@@ -50,7 +50,7 @@ test("a run in progress sees a new opt-out and never overwrites it", () => {
   recordOptOuts(["late@example.com"], path);
   run.record("second@example.com", "https://second.example");
   recordOptOuts(["later@example.com"], path);
-  run.forget("second@example.com");
+  run.forget("second@example.com", "https://second.example");
 
   const saved = JSON.parse(readFileSync(path, "utf8"));
   assert.deepEqual(saved.optedOut, ["out@example.com", "late@example.com", "later@example.com"]);

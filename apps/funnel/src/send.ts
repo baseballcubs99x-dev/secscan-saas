@@ -60,9 +60,9 @@ export class Ledger {
   }
 
   /** Undo record() after a send that definitely didn't go out. */
-  forget(email: string) {
+  forget(email: string, url: string) {
     this.load();
-    this.sent = this.sent.filter((r) => r.email !== normalizeEmail(email));
+    this.sent = this.sent.filter((r) => r.email !== normalizeEmail(email) || r.host !== hostOf(url));
     this.save();
   }
 
