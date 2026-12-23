@@ -1,4 +1,5 @@
 import { ScanHttpError } from "./context";
+import type { ScanCoverage } from "@secscan/shared/types";
 import type { Bundle, HttpClient, HttpResponse, ScanContext, ScanMode } from "./context";
 
 const CONCURRENCY = 6;
@@ -8,8 +9,7 @@ const MAX_TOTAL_SCRIPT_CHARS = 25 * 1024 * 1024;
 
 export interface Collected {
   context: ScanContext;
-  /** Same-origin scripts the page names that we couldn't read. */
-  skippedScripts: number;
+  coverage: ScanCoverage;
 }
 
 /** Fetches the page and its same-origin scripts. Rejects if the page itself can't be read. */
@@ -27,19 +27,28 @@ export async function collect(target: URL, mode: ScanMode, http: HttpClient): Pr
     url: `${page.url}#inline-${index + 1}`,
     body,
   }));
-  const fetched = await fetchScripts(scripts.slice(0, MAX_SCRIPTS[mode]), new URL(page.url).origin, http);
+  const { bundles: fetched, cutShort } = await fetchScripts(scripts.slice(0, MAX_SCRIPTS[mode]), new URL(page.url).origin, http);
 
   return {
     // `target` stays the address that was asked for; `page.url` is where it led.
     context: { target, mode, http, page, bundles: [...bundles, ...fetched] },
-    skippedScripts: scripts.length - fetched.length,
+    coverage: {
+      complete: fetched.length === scripts.length && cutShort === 0 && !page.truncated,
+      scriptsFound: scripts.length,
+      scriptsChecked: fetched.length - cutShort,
+    },
   };
 }
 
-async function fetchScripts(urls: string[], origin: string, http: HttpClient): Promise<Bundle[]> {
+async function fetchScripts(
+  urls: string[],
+  origin: string,
+  http: HttpClient,
+): Promise<{ bundles: Bundle[]; cutShort: number }> {
   const results: (Bundle | undefined)[] = new Array(urls.length);
   let next = 0;
   let totalChars = 0;
+  let cutShort = 0;
 
   async function worker() {
     while (next < urls.length && totalChars < MAX_TOTAL_SCRIPT_CHARS) {
@@ -48,6 +57,7 @@ async function fetchScripts(urls: string[], origin: string, http: HttpClient): P
         const response = await http(urls[index]);
         if (!isScript(response, origin)) continue;
         totalChars += response.body.length;
+        if (response.truncated) cutShort++;
         results[index] = { url: urls[index], body: response.body };
       } catch {
         // One missing script shouldn't cost the rest of the scan; collect() counts it as skipped.
@@ -55,7 +65,7 @@ async function fetchScripts(urls: string[], origin: string, http: HttpClient): P
     }
   }
   await Promise.all(Array.from({ length: CONCURRENCY }, worker));
-  return results.filter((bundle) => bundle !== undefined);
+  return { bundles: results.filter((bundle) => bundle !== undefined), cutShort };
 }
 
 function isScript(response: HttpResponse, origin: string): boolean {

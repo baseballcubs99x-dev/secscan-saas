@@ -72,7 +72,7 @@ test("fills the context, judging same-origin by the final URL and skipping failu
   });
   const start = await serve(t, { "/": redirectTo(`http://site.test:${site.port}/`) });
 
-  const { context, skippedScripts } = await collect(
+  const { context, coverage } = await collect(
     new URL(`http://start.test:${start.port}/`), "passive", createHttpClient(local()),
   );
   const home = `http://site.test:${site.port}/`;
@@ -82,7 +82,7 @@ test("fills the context, judging same-origin by the final URL and skipping failu
     { url: `${home}#inline-1`, body: "inline()" },
     { url: `${home}ok.js`, body: "ok()" },
   ]);
-  assert.equal(skippedScripts, 3);
+  assert.deepEqual(coverage, { complete: false, scriptsFound: 4, scriptsChecked: 1 });
   assert.equal(other.count("/start.js"), 0);
 });
 
@@ -94,4 +94,16 @@ test("an error page is not a page to scan", async (t) => {
       new RegExp(`status ${status}`),
     );
   }
+});
+
+test("a script cut at the size cap doesn't count as checked", async (t) => {
+  const server = await serve(t, {
+    "/": html(`<script src="/small.js"></script><script src="/big.js"></script>`),
+    "/small.js": js("a"),
+    "/big.js": js("b".repeat(2_000)),
+  });
+  const http = createHttpClient({ ...local(), maxBodyBytes: 1_000 });
+  const { context, coverage } = await collect(new URL(`http://site.test:${server.port}/`), "passive", http);
+  assert.equal(context.bundles.length, 2);
+  assert.deepEqual(coverage, { complete: false, scriptsFound: 2, scriptsChecked: 1 });
 });

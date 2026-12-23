@@ -10,7 +10,8 @@ library or as the `secscan` command.
   confirming a finding exists.
 - Never persist a raw secret anywhere (logs, DB, report JSON) — always mask
   it before it leaves a check function.
-- Respect the per-domain rate limit in `.env` (`SCANNER_MAX_REQUESTS_PER_DOMAIN_PER_MIN`).
+- Respect the per-domain rate limit in `.env` (`SCANNER_MAX_REQUESTS_PER_DOMAIN_PER_MIN`,
+  30 by default).
 
 ## Command
 
@@ -50,6 +51,10 @@ const report = await runScan("https://example.com");
 ```
 
 - `findings` is sorted, most severe first. `summary` has the counts.
+- `coverage` says how much was read. When `coverage.complete` is false, some
+  scripts or checks were skipped, so don't present the site as clean; show
+  "partial scan" with `scriptsChecked` of `scriptsFound`. It's also in
+  `toTeaser(report)`, and is missing on reports saved before it existed.
 - `title` is safe to show on the free tier. `detail`, `fixPrompt` and
   `location` are for the paid report; `toTeaser(report)` leaves out all
   findings.
@@ -89,6 +94,8 @@ there.
 - It sees only what a visitor's browser can load: not server code, and not
   pages behind a login. A report with no findings doesn't mean a site is
   secure.
+- It reads only the page it is given and doesn't follow links, and
+  `coverage.complete` is about that one page.
 - Keys are found by their shape and never tried, so a match may be an old or
   revoked key.
 - An open route may be public on purpose, and a login limit may start above

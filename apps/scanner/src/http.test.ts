@@ -234,7 +234,7 @@ test("redirects count towards the limit", async (t) => {
   assert.deepEqual(server.requests, ["GET /robots.txt", "GET /a", "GET /b"]);
 });
 
-test("concurrent scans share the process-wide budget and the default of 10", async (t) => {
+test("concurrent scans share the process-wide budget and the default of 30", async (t) => {
   const saved = process.env.SCANNER_MAX_REQUESTS_PER_DOMAIN_PER_MIN;
   delete process.env.SCANNER_MAX_REQUESTS_PER_DOMAIN_PER_MIN;
   t.after(() => {
@@ -244,8 +244,8 @@ test("concurrent scans share the process-wide budget and the default of 10", asy
   const { resolve, allowAddresses } = local();
   const clients = [createHttpClient({ resolve, allowAddresses }), createHttpClient({ resolve, allowAddresses })];
   const url = `http://shared-budget.test:${server.port}/`;
-  await Promise.allSettled(Array.from({ length: 16 }, (_, i) => clients[i % 2](url)));
-  assert.equal(server.requests.length, 10);
+  await Promise.allSettled(Array.from({ length: 40 }, (_, i) => clients[i % 2](url)));
+  assert.equal(server.requests.length, 30);
 });
 
 test("active: waits for budget, never going over it", async (t) => {
@@ -282,14 +282,14 @@ test("budgets are per domain, and www shares its parent's", () => {
   assert.equal(take("https://app.site.test/"), 0);
 });
 
-test("the limit comes from the environment, and nonsense means 10", (t) => {
+test("the limit comes from the environment, and nonsense means 30", (t) => {
   const name = "SCANNER_MAX_REQUESTS_PER_DOMAIN_PER_MIN";
   const saved = process.env[name];
   t.after(() => {
     if (saved === undefined) delete process.env[name];
     else process.env[name] = saved;
   });
-  for (const [value, expected] of [["25", 25], ["", 10], ["0", 10], ["-3", 10], ["lots", 10]] as const) {
+  for (const [value, expected] of [["25", 25], ["", 30], ["0", 30], ["-3", 30], ["lots", 30]] as const) {
     process.env[name] = value;
     assert.equal(limitFromEnv(), expected);
   }
