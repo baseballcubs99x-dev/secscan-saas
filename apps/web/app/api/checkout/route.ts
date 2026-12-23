@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { getScan, unlockScan } from "../../../lib/store";
 import { isProductionEnv } from "../../../lib/env";
+import { getAttributionSource } from "../../../lib/attribution";
 
 /**
  * TODO(Jake): once STRIPE_SECRET_KEY is set, replace the dev-mode branch
@@ -12,7 +13,7 @@ import { isProductionEnv } from "../../../lib/env";
  *     line_items: [{ price: "price_...", quantity: 1 }],
  *     success_url: `${origin}/scan/${id}?unlocked=1`,
  *     cancel_url: `${origin}/scan/${id}`,
- *     metadata: { scanId: id },
+ *     metadata: { scanId: id, source },
  *   });
  *   return NextResponse.json({ url: session.url });
  *
@@ -20,7 +21,8 @@ import { isProductionEnv } from "../../../lib/env";
  * `checkout.session.completed` instead of this route doing it directly.
  */
 export async function POST(request: Request) {
-  const { id } = await request.json();
+  const { id, source: rawSource } = await request.json();
+  const source = getAttributionSource(rawSource);
   const record = await getScan(id);
   if (!record) {
     return NextResponse.json({ error: "Scan not found" }, { status: 404 });
@@ -45,7 +47,7 @@ export async function POST(request: Request) {
         { status: 500 }
       );
     }
-    return NextResponse.json({ devMode: true, redirectUrl: `/scan/${id}` });
+    return NextResponse.json({ devMode: true, redirectUrl: `/scan/${id}`, source });
   }
 
   return NextResponse.json(
