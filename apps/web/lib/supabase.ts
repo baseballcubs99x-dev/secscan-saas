@@ -28,3 +28,20 @@ export function getSupabaseAdmin(): SupabaseClient | null {
 export const isSupabaseConfigured = Boolean(
   process.env.NEXT_PUBLIC_SUPABASE_URL && process.env.SUPABASE_SERVICE_ROLE_KEY
 );
+
+/**
+ * Resolves the signed-in user's id from a request's `Authorization: Bearer
+ * <access_token>` header, if present and valid. Used so saving a scan can
+ * optionally tag it with user_id for the account page's scan history —
+ * scanning stays anonymous-friendly; signing in is never required.
+ */
+export async function getUserIdFromRequest(request: Request): Promise<string | undefined> {
+  const auth = request.headers.get("authorization");
+  const token = auth?.match(/^Bearer (.+)$/)?.[1];
+  const supabase = getSupabaseAdmin();
+  if (!token || !supabase) return undefined;
+
+  const { data, error } = await supabase.auth.getUser(token);
+  if (error || !data.user) return undefined;
+  return data.user.id;
+}

@@ -3,6 +3,7 @@ import { randomUUID } from "crypto";
 import type { ScanReport } from "@secscan/shared/types";
 import mockReport from "@secscan/shared/mock-report.json";
 import { saveScan } from "../../../lib/store";
+import { getUserIdFromRequest } from "../../../lib/supabase";
 
 // TODO(Jake, once Jaden's checks land): swap this for
 //   import { runScan } from "@secscan/scanner";
@@ -35,7 +36,10 @@ export async function POST(request: Request) {
 
   const report = await fakeScan(parsed.toString());
   const id = randomUUID();
-  await saveScan(id, report);
+  // Tagging with the signed-in user (if any) is optional — scanning never
+  // requires an account; this just lets /account show it in history later.
+  const userId = await getUserIdFromRequest(request);
+  await saveScan(id, report, userId);
 
   return NextResponse.json({ id });
 }
