@@ -5,6 +5,7 @@
   "main": "src/index.ts",
   "scripts": {
     "dev": "tsx src/index.ts",
+    "opt-out": "tsx src/optOut.ts",
     "test": "tsx --test src/*.test.ts"
   },
   "dependencies": {
