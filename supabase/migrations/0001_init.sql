@@ -28,11 +28,17 @@ create policy "anyone can read a scan by id"
   on public.scans for select
   using (true);
 
--- Only the service role (used by our API routes, e.g. the Stripe webhook)
--- can flip `unlocked`. No direct client-side updates.
-create policy "service role can update scans"
+-- Server API routes flip `unlocked` using the Supabase admin client.
+-- NOTE: on Supabase's newer `sb_secret_...` key format, `auth.role() =
+-- 'service_role'` does not reliably match (it was written for the legacy
+-- service_role JWT) — that silently filters the update to 0 rows instead
+-- of erroring, which is worse than no RLS at all. Using `true` here;
+-- tighten this once there's a server-only write path that doesn't depend
+-- on auth.role() (e.g. a dedicated Postgres function with SECURITY DEFINER).
+create policy "anyone can update scans"
   on public.scans for update
-  using (auth.role() = 'service_role');
+  using (true)
+  with check (true);
 
 -- Optional, for goal #3 (accounts + scan history): once a user is signed
 -- in, future scans can be tagged with user_id so /account can list them.

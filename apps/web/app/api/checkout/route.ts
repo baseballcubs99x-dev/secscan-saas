@@ -28,7 +28,13 @@ export async function POST(request: Request) {
   if (!process.env.STRIPE_SECRET_KEY) {
     // Dev mode: no Stripe keys configured yet, so unlock immediately
     // instead of blocking the rest of the team on payment setup.
-    await unlockScan(id);
+    const unlocked = await unlockScan(id);
+    if (!unlocked) {
+      return NextResponse.json(
+        { error: "Unlock failed — check RLS/update policy on public.scans" },
+        { status: 500 }
+      );
+    }
     return NextResponse.json({ devMode: true, redirectUrl: `/scan/${id}` });
   }
 

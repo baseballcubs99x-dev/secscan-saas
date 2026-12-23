@@ -15,6 +15,13 @@ export function getSupabaseAdmin(): SupabaseClient | null {
 
   return createClient(url, serviceRoleKey, {
     auth: { persistSession: false },
+    global: {
+      // Next.js App Router patches global `fetch` to cache GETs by default.
+      // supabase-js makes its requests with `fetch`, so without this every
+      // read (e.g. getScan) could silently return a stale cached response
+      // instead of the current row — force every request to bypass that.
+      fetch: (input, init) => fetch(input, { ...init, cache: "no-store" }),
+    },
   });
 }
 
