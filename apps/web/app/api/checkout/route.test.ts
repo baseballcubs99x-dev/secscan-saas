@@ -79,6 +79,33 @@ test("with NODE_ENV unset entirely, dev mode still unlocks (fails open only when
   }
 });
 
+test("with STRIPE_SECRET_KEY set but no STRIPE_PRICE_UNLOCK, fails clearly instead of calling Stripe", async () => {
+  const original = { STRIPE_SECRET_KEY: env.STRIPE_SECRET_KEY, STRIPE_PRICE_UNLOCK: env.STRIPE_PRICE_UNLOCK };
+  try {
+    // A syntactically-valid-looking test key: no network call happens before
+    // the price-id check, so this never actually reaches Stripe's API.
+    env.STRIPE_SECRET_KEY = "sk_test_dummy";
+    delete env.STRIPE_PRICE_UNLOCK;
+
+    const id = await seedScan();
+    const res = await POST(request(id));
+    const body = await res.json();
+
+    assert.equal(res.status, 500);
+    assert.match(body.error, /STRIPE_PRICE_UNLOCK/);
+  } finally {
+    if (original.STRIPE_SECRET_KEY === undefined) delete env.STRIPE_SECRET_KEY;
+    else env.STRIPE_SECRET_KEY = original.STRIPE_SECRET_KEY;
+    if (original.STRIPE_PRICE_UNLOCK === undefined) delete env.STRIPE_PRICE_UNLOCK;
+    else env.STRIPE_PRICE_UNLOCK = original.STRIPE_PRICE_UNLOCK;
+  }
+});
+
+test("missing id is rejected before any lookup", async () => {
+  const res = await POST(new Request("http://localhost/api/checkout", { method: "POST", body: "{}" }));
+  assert.equal(res.status, 400);
+});
+
 function restore(original: { NODE_ENV: string | undefined; STRIPE_SECRET_KEY: string | undefined }) {
   if (original.NODE_ENV === undefined) delete env.NODE_ENV;
   else env.NODE_ENV = original.NODE_ENV;
