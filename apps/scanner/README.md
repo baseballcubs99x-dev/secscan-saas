@@ -1,9 +1,8 @@
 # @secscan/scanner — P2 (Jaden)
 
-The scanner engine. One public function: `runScan(url): Promise<ScanReport>`.
-See `src/index.ts` for the entry point and `src/checks/` for where each
-check lives — they're split into separate files on purpose so this is easy
-to divide further or parallelize.
+The scanner engine. It takes a website address and returns a `ScanReport`
+(see `packages/shared/types.ts`), most severe finding first. Use it as a
+library or as the `secscan` command.
 
 ## Guardrails (also in root README — read them)
 
@@ -13,17 +12,100 @@ to divide further or parallelize.
   it before it leaves a check function.
 - Respect the per-domain rate limit in `.env` (`SCANNER_MAX_REQUESTS_PER_DOMAIN_PER_MIN`).
 
-## Run it
+## Command
+
+Run `npm install` once at the repo root, then, from anywhere in the repo:
 
 ```bash
-npm run dev --workspace=apps/scanner -- https://example.com
+npx --no -- secscan example.com
 ```
 
-## Checks to build (see TASKS.md for detail)
+`--no` makes npx use this repo's copy or fail. Keep it: this package isn't
+published, so without it npx could offer to download an unrelated package
+with the same name.
 
-- [ ] `src/checks/secrets.ts` — grep JS bundles for key-shaped strings
-- [ ] `src/checks/supabase.ts` — anon-key + RLS probe
-- [ ] `src/checks/routes.ts` — unauthenticated API route check
-- [ ] `src/checks/rateLimit.ts` — missing throttling on auth routes
-- [ ] `src/scoring.ts` — severity + fix-prompt assignment
-- [ ] `src/cli.ts` — `npx secscan <url>` prints the JSON report
+| Option | What it does |
+| --- | --- |
+| `--active` | Runs the extra checks described below |
+| `-h`, `--help` | Shows the usage |
+
+- A bare domain gets `https://`. Type `http://` yourself if a site needs it.
+- Stdout holds only the JSON report. Errors and the active-mode notice go to
+  stderr, so `secscan example.com > report.json` is safe.
+- Exit codes: `0` the scan finished, with or without findings; `1` the scan
+  failed; `2` wrong usage.
+- In an npm script, plain `secscan example.com` works. Running
+  `node_modules/.bin/secscan` directly doesn't, because it needs `tsx` on the
+  `PATH`, which npx and npm scripts set up.
+
+`npm run dev --workspace=apps/scanner -- example.com` runs the same thing, but
+npm prints its own lines on stdout, so don't pipe it into a JSON parser.
+
+## Library (Jake and Noah)
+
+```ts
+import { runScan } from "@secscan/scanner";
+
+const report = await runScan("https://example.com");
+```
+
+- `findings` is sorted, most severe first. `summary` has the counts.
+- `title` is safe to show on the free tier. `detail`, `fixPrompt` and
+  `location` are for the paid report; `toTeaser(report)` leaves out all
+  findings.
+- `title`, `detail`, `fixPrompt` and `location` can include text from the
+  scanned site. Control characters are removed and lengths are capped, but
+  they are not HTML-escaped. React does that for you; escape them yourself in
+  email HTML.
+- An `id` such as `exposed_secret:openai:1` is unique within one report, and
+  the same findings always get the same ids. The number can shift when
+  findings are added or fixed, so don't use it to track one across scans.
+
+## Passive and active
+
+| Mode | What it does | When to use it |
+| --- | --- | --- |
+| passive (default) | Reads the page and its same-origin scripts, and looks for keys in them | Any public site, including the funnel's |
+| active | Also tests whether the Supabase anon key can read tables, whether API routes answer without a login, and whether login routes slow down repeated attempts | Only sites you own or have permission to test |
+
+## Severity
+
+| Finding | Severity |
+| --- | --- |
+| Supabase service_role, Stripe live, OpenAI or Anthropic key | critical |
+| AWS access key ID | high |
+| Supabase table readable with the anon key | high |
+| API route that returns data without a login | medium, "check this" |
+| No rate limiting detected on a login route | medium, "check this" |
+| Random-looking value that may be a secret | medium, "possible" |
+| Stripe test key | low |
+
+Severities, titles and fix prompts live in `src/scoring.ts`. A new
+`FindingKind` in `src/context.ts` fails the type check until it has an entry
+there.
+
+## Limits
+
+- It sees only what a visitor's browser can load: not server code, and not
+  pages behind a login. A report with no findings doesn't mean a site is
+  secure.
+- Keys are found by their shape and never tried, so a match may be an old or
+  revoked key.
+- An open route may be public on purpose, and a login limit may start above
+  the few attempts the scan makes. Those findings ask the founder to check.
+- A site's `robots.txt` and the request limit can stop a check early.
+
+## Layout
+
+- `src/index.ts`: `runScan`
+- `src/context.ts`: the contract between the engine, the checks and scoring
+- `src/checks/`: one file per check (`secrets`, `supabase`, `routes`, `rateLimit`)
+- `src/scoring.ts`: severity, titles, ids and fix prompts
+- `src/command.ts` and `src/cli.ts`: the `secscan` command
+
+## Test it
+
+```bash
+npm test --workspace=apps/scanner
+npm run build --workspace=apps/scanner   # type check only
+```

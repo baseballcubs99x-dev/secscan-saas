@@ -1,12 +1,12 @@
-#!/usr/bin/env node
+#!/usr/bin/env tsx
+import { runCommand } from "./command";
 import { runScan } from "./index";
 
-const url = process.argv[2];
-if (!url) {
-  console.error("Usage: secscan <url>");
-  process.exit(1);
-}
-
-runScan(url).then((report) => {
-  console.log(JSON.stringify(report, null, 2));
+runCommand(process.argv.slice(2), {
+  scan: runScan,
+  stdout: (text) => process.stdout.write(text),
+  stderr: (text) => process.stderr.write(text),
+}).then((code) => {
+  // Not process.exit(): that can cut off a long report on a pipe.
+  process.exitCode = code;
 });
