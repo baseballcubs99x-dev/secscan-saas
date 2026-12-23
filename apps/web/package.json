@@ -6,7 +6,8 @@
     "dev": "next dev",
     "build": "next build",
     "start": "next start",
-    "test": "tsx --test \"**/*.test.ts\""
+    "test": "tsx --test \"**/*.test.ts\"",
+    "test:e2e": "playwright test"
   },
   "dependencies": {
     "@secscan/scanner": "*",
