@@ -74,12 +74,14 @@ proof to, since the proof value is an HMAC of the signed-in user's account id
 — unknown until the test creates that account.
 
 `app/api/test/verify-ownership/route.ts` stands in for it: gated behind
-`E2E_TEST_MODE=1` (404s otherwise — never set outside this test run), it
-calls the exact same `markOwnershipVerified()` that
-`lib/reportAccess.ts` calls once a real `verifyOwnership` succeeds. Same
-boundary the project's own unit tests already stub
-(`lib/reportAccess.test.ts`'s `deps.verifyOwnership`), just reachable over
-HTTP so a real signed-in browser session can drive it.
+`E2E_TEST_MODE=1` **and** `NODE_ENV !== "production"` (404s otherwise —
+neither is ever set this way outside this test run, and the second check is
+defense-in-depth so one misconfigured env var alone can never open this
+bypass in a real deployment). It calls the exact same
+`recordOwnershipVerified()` that `lib/reportAccess.ts` calls once a real
+`verifyOwnership` succeeds. Same boundary the project's own unit tests
+already stub (`lib/reportAccess.test.ts`'s `deps.verifyOwnership`), just
+reachable over HTTP so a real signed-in browser session can drive it.
 
 ## Why auth needs a real (local) Supabase, not a mock
 
@@ -114,14 +116,20 @@ vars `supabase status -o env` prints, then `npm run test:e2e --workspace=apps/we
 4. Proving ownership (via the stub) reveals the real finding.
 5. A second, never-verified account's access to the *same* report.
 
-**Scenario 5 found something worth a product decision, not a code fix from
-this change:** `lib/reportAccess.ts`'s `ownershipVerified` is a property of
-the *scan row*, not of who proved it. Once any one signed-in account proves
-ownership, the check short-circuits (`if (record.ownershipVerified) return
-200`) for *any* other signed-in account that has the scan's id — there's no
-re-check that *this* caller is the one who verified. Scan ids are
-unguessable UUIDs and are already an intentional "share link" elsewhere in
-this app (the free teaser is page-public by id already), so this may be
-fine by design — but it's not obviously fine for a page whose whole point is
-gating secrets to the verified owner. Flagged to the team rather than
-changed here, since it's a product call, not a test-infra one.
+**Scenario 5 caught a real, reproducible secret-exposure bug**, not a
+product judgment call: as originally written, `lib/reportAccess.ts`'s
+ownership memory was a plain boolean on the *scan row*, not scoped to who
+proved it. Once any one signed-in account proved ownership, the check
+short-circuited (`if (record.ownershipVerified) return 200`) for *any*
+other signed-in account that had the scan's id — a second account's raw
+server HTML genuinely contained the first account's finding title, detail
+and fixPrompt. Confirmed live in CI (not just from reading the code) before
+any fix landed, by making the test assert on the loaded page's actual
+network responses rather than checking too early.
+
+PR #28 (`gate-report-ownership`) independently found and fixed the exact
+same class of bug while this suite was being built — its `verified_by`
+column and `recordOwnershipVerified(id, userId)` scope the "skip re-check"
+fast path to the account that actually verified. Rather than carry two
+diverging fixes, this branch merged PR #28's version in; scenario 5 now
+passes against the real fix and stays in the suite as its regression test.
