@@ -72,9 +72,9 @@ export default async function ScanResultsPage({ params }: { params: { id: string
       )}
 
       <div style={{ marginTop: 24 }}>
-        {report.findings.map((finding) => (
+        {report.findings.map((finding, index) => (
           <div
-            key={finding.id}
+            key={unlocked ? finding.id : index}
             style={{
               padding: 16,
               border: "1px solid #2a2d35",
