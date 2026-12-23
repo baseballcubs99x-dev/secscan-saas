@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { getScan, unlockScan } from "../../../lib/store";
 import { isProductionEnv } from "../../../lib/env";
 import { getStripe } from "../../../lib/stripe";
+import { getAttributionSource } from "../../../lib/attribution";
 
 /** Which Stripe Price to sell, and in what mode. */
 const PLANS = {
@@ -15,6 +16,7 @@ export async function POST(request: Request) {
   const body = await request.json();
   const id = body?.id;
   const plan = body?.plan === "monthly" ? "monthly" : "once";
+  const source = getAttributionSource(body?.source);
 
   if (!id || typeof id !== "string") {
     return NextResponse.json({ error: "Missing id" }, { status: 400 });
@@ -45,7 +47,7 @@ export async function POST(request: Request) {
         { status: 500 }
       );
     }
-    return NextResponse.json({ devMode: true, redirectUrl: `/scan/${id}` });
+    return NextResponse.json({ devMode: true, redirectUrl: `/scan/${id}`, source });
   }
 
   const { envVar, mode } = PLANS[plan];
@@ -62,7 +64,7 @@ export async function POST(request: Request) {
     cancel_url: `${origin}/scan/${id}`,
     // checkout.session.completed fires for both modes; the webhook reads
     // this to know which scan to unlock without storing anything up front.
-    metadata: { scanId: id },
+    metadata: { scanId: id, source },
   });
 
   if (!session.url) {
