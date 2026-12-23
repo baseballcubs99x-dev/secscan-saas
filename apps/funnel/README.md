@@ -45,6 +45,23 @@ npm run dev --workspace=apps/funnel -- --scan https://your-site.com
 It uses the scanner's passive mode, which only reads public pages, their scripts
 and `robots.txt`.
 
+To check founders who **asked for it**, list them in a CSV file (in a
+spreadsheet, "Download as CSV") with the columns `name`, `url` and `email`:
+
+```csv
+name,url,email
+Their App,https://their-app.com,founder@their-app.com
+```
+
+```bash
+npm run dev --workspace=apps/funnel -- --list apps/funnel/.data/founders.csv
+```
+
+It scans each site in passive mode and prints the results email each founder
+would get, including the ones where nothing was found. Keep the file in
+`apps/funnel/.data/`, which git ignores: this repo is public, and the file has
+people's email addresses. Only add people who said yes.
+
 To get working report links, set the same `FUNNEL_INTERNAL_SECRET` in
 `apps/web/.env.local` and the root `.env`, start `apps/web`, then run:
 

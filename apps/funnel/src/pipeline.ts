@@ -54,15 +54,17 @@ async function processLaunch(launch: Launch, options: FunnelOptions): Promise<Ou
   const to = launch.contactEmail ?? (await options.findContact?.(launch.url));
   if (!to) return "no contact";
   if (ledger.hasOptedOut(to)) return "opted out";
-  if (ledger.hasContacted(to)) return "already contacted";
+  // Someone who asked us to check two apps gets both results.
+  if (!launch.requested && ledger.hasContacted(to)) return "already contacted";
 
   const report = await options.scan(launch.url);
-  if (report.summary.totalFindings === 0) {
+  if (report.summary.totalFindings === 0 && !launch.requested) {
     return report.coverage?.complete === false ? "no findings, partial scan" : "no findings";
   }
 
   const email = renderEmail({
     launchName: launch.name,
+    requested: launch.requested,
     teaser: toTeaser(report),
     reportLink: await options.reportLink(report),
     postalAddress: options.postalAddress,
@@ -77,7 +79,7 @@ async function processLaunch(launch: Launch, options: FunnelOptions): Promise<Ou
   try {
     await options.send(to, email);
   } catch (err) {
-    if (err instanceof RejectedError) ledger.forget(to);
+    if (err instanceof RejectedError) ledger.forget(to, launch.url);
     throw err;
   }
   return "emailed";
