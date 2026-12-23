@@ -224,7 +224,7 @@ interface Tag {
 const RAW_TEXT = new Set(["script", "style", "textarea", "title"]);
 
 /** Reads start tags in order, skipping comments and text that only looks like a tag. */
-function* readTags(html: string): Generator<Tag> {
+export function* readTags(html: string): Generator<Tag> {
   let position = 0;
   while ((position = html.indexOf("<", position)) >= 0) {
     if (html.startsWith("<!--", position)) {

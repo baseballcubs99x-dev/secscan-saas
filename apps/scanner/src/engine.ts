@@ -25,6 +25,8 @@ const CHECKS: Record<ScanMode, NamedCheck[]> = {
 export interface EngineOptions {
   mode?: ScanMode;
   http?: Omit<HttpClientOptions, "mode">;
+  /** Refuse even a www redirect: proof of ownership covers one exact host. */
+  exactHost?: boolean;
   checks?: NamedCheck[];
   score?: (raw: RawFinding[]) => Finding[];
 }
@@ -37,7 +39,10 @@ export async function scan(url: string, options: EngineOptions = {}): Promise<Sc
   const { context, coverage } = await collect(target, mode, http);
 
   const finalUrl = new URL(context.page.url);
-  if (mode === "active" && budgetDomain(finalUrl) !== budgetDomain(target)) {
+  const moved = options.exactHost
+    ? finalUrl.host !== target.host
+    : budgetDomain(finalUrl) !== budgetDomain(target);
+  if (mode === "active" && moved) {
     // The owner's opt-in covers the site they named, not wherever it forwards to.
     throw new Error(
       `${target.hostname} redirects to ${finalUrl.hostname}. An active scan needs that address instead.`,
@@ -76,7 +81,7 @@ export async function scan(url: string, options: EngineOptions = {}): Promise<Sc
   };
 }
 
-function parseTarget(url: string): URL {
+export function parseTarget(url: string): URL {
   let target: URL;
   try {
     target = new URL(url);
