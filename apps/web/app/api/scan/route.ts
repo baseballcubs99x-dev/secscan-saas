@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { randomUUID } from "crypto";
 import { runScan } from "@secscan/scanner";
+import { tryTakeScanSlot, visitorKey } from "../../../lib/rateLimit";
 import { scanFailure } from "../../../lib/scanFailure";
 import { saveScan } from "../../../lib/store";
 import { getUserIdFromRequest } from "../../../lib/supabase";
@@ -9,6 +10,14 @@ import { getUserIdFromRequest } from "../../../lib/supabase";
 export const maxDuration = 60;
 
 export async function POST(request: Request) {
+  const waitMs = tryTakeScanSlot(visitorKey(request));
+  if (waitMs > 0) {
+    return NextResponse.json(
+      { error: "Too many scans from this address — wait a bit and try again." },
+      { status: 429, headers: { "Retry-After": String(Math.ceil(waitMs / 1000)) } }
+    );
+  }
+
   const body = await request.json().catch(() => null);
   const url = body?.url;
 
