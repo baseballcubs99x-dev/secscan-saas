@@ -13,10 +13,7 @@ import { scoreFindings } from "./scoring";
 type NamedCheck = [name: string, check: Check];
 
 const CHECKS: Record<ScanMode, NamedCheck[]> = {
-  passive: [
-    ["secrets", checkSecrets],
-    ["clickjacking", checkClickjacking],
-  ],
+  passive: [["secrets", checkSecrets]],
   active: [
     ["secrets", checkSecrets],
     ["supabase", checkSupabase],
