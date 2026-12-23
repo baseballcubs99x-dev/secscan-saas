@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { deepenScan } from "../../../../../lib/deepenAccess";
+import { tryTakeDeepenSlot, visitorKey } from "../../../../../lib/rateLimit";
 
 // An active scan can take much longer than a passive one — up to the
 // active DEADLINE_MS in apps/scanner/src/http.ts (5 minutes). A lower
@@ -15,6 +16,14 @@ export const maxDuration = 300;
  * apps/scanner/src/ownership.ts via /api/scan/verify and /api/scan/verify/check).
  */
 export async function POST(request: Request, { params }: { params: { id: string } }) {
+  const waitMs = tryTakeDeepenSlot(visitorKey(request));
+  if (waitMs > 0) {
+    return NextResponse.json(
+      { error: "Too many deeper scans from this address — wait a bit and try again." },
+      { status: 429, headers: { "Retry-After": String(Math.ceil(waitMs / 1000)) } }
+    );
+  }
+
   const result = await deepenScan(request, params.id);
   if (result.status === 200) {
     return NextResponse.json({ report: result.report });
