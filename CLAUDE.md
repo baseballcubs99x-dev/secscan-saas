@@ -25,6 +25,7 @@ pull request or ask a question on one. Don't change it as part of other work.
 ## Making changes
 
 - One branch and one pull request per change.
+- At least one other person reviews a pull request before it's merged.
 - `packages/shared/types.ts` and `runScan(url)` are the contract between the
   three apps. Get everyone's review before changing either.
 - Once a file in `supabase/migrations/` has been run, don't edit it. Add a new
