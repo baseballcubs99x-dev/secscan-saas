@@ -1,22 +1,35 @@
 /**
- * Per-visitor rate limiting for /api/scan. The scanner already limits
- * requests per *scanned domain* (apps/scanner/src/http.ts's DomainLimiter);
- * this limits requests per *visitor*, so one person can't script unlimited
- * scans of different sites and run up the bill / hammer the scanner.
+ * Per-visitor rate limiting, shared by every route that needs to cap how
+ * often one visitor can trigger it. The scanner already limits requests per
+ * *scanned domain* (apps/scanner/src/http.ts's DomainLimiter); this limits
+ * requests per *visitor*, so one person can't script unlimited calls and
+ * run up the bill / hammer the scanner or Stripe.
+ *
+ * Each route gets its own named bucket, so hitting the limit on one route
+ * never affects another, and its own window/limit, tunable by env var.
  */
 
-const WINDOW_MS = 60_000;
+type Bucket = Map<string, number[]>;
 
 // Next.js dev mode can compile API routes as separate module instances;
-// stash the Map on `globalThis` so they all see the same data (same
+// stash the buckets on `globalThis` so they all see the same data (same
 // pattern as lib/store.ts's in-memory fallback).
-const globalForLimiter = globalThis as unknown as { __secscanScanLimiter?: Map<string, number[]> };
-const taken = globalForLimiter.__secscanScanLimiter ?? new Map<string, number[]>();
-globalForLimiter.__secscanScanLimiter = taken;
+const globalForLimiter = globalThis as unknown as { __secscanLimiters?: Map<string, Bucket> };
+const limiters = globalForLimiter.__secscanLimiters ?? new Map<string, Bucket>();
+globalForLimiter.__secscanLimiters = limiters;
 
-function limitFromEnv(): number {
-  const value = Number(process.env.SCAN_MAX_REQUESTS_PER_VISITOR_PER_MIN);
-  return Number.isInteger(value) && value > 0 ? value : 5;
+function bucketFor(name: string): Bucket {
+  let bucket = limiters.get(name);
+  if (!bucket) {
+    bucket = new Map();
+    limiters.set(name, bucket);
+  }
+  return bucket;
+}
+
+function limitFromEnv(envVar: string, fallback: number): number {
+  const value = Number(process.env[envVar]);
+  return Number.isInteger(value) && value > 0 ? value : fallback;
 }
 
 /**
@@ -32,22 +45,76 @@ export function visitorKey(request: Request): string {
   return ip || "unknown";
 }
 
-/** Takes a slot and returns 0, or returns the milliseconds until one frees up. */
-export function tryTakeScanSlot(key: string, now = Date.now()): number {
-  const limit = limitFromEnv();
-  const recent = (taken.get(key) ?? []).filter((at) => at > now - WINDOW_MS);
-  if (recent.length >= limit) {
-    taken.set(key, recent);
-    return Math.max(1, Math.ceil(recent[recent.length - limit] + WINDOW_MS - now));
-  }
-  recent.push(now);
-  taken.set(key, recent);
-  if (taken.size > 10_000) sweep(now);
-  return 0;
+interface LimiterOptions {
+  name: string;
+  envVar: string;
+  defaultLimit: number;
+  windowMs: number;
 }
 
-function sweep(now: number) {
-  for (const [key, times] of taken) {
-    if (times[times.length - 1] <= now - WINDOW_MS) taken.delete(key);
+/** Builds a `tryTake(key, now?)`: takes a slot and returns 0, or the milliseconds until one frees up. */
+function createLimiter({ name, envVar, defaultLimit, windowMs }: LimiterOptions) {
+  return function tryTake(key: string, now = Date.now()): number {
+    const bucket = bucketFor(name);
+    const limit = limitFromEnv(envVar, defaultLimit);
+    const recent = (bucket.get(key) ?? []).filter((at) => at > now - windowMs);
+    if (recent.length >= limit) {
+      bucket.set(key, recent);
+      return Math.max(1, Math.ceil(recent[recent.length - limit] + windowMs - now));
+    }
+    recent.push(now);
+    bucket.set(key, recent);
+    if (bucket.size > 10_000) sweep(bucket, windowMs, now);
+    return 0;
+  };
+}
+
+function sweep(bucket: Bucket, windowMs: number, now: number) {
+  for (const [key, times] of bucket) {
+    if (times[times.length - 1] <= now - windowMs) bucket.delete(key);
   }
 }
+
+/** /api/scan: passive scans are cheap but can still be scripted across many domains. */
+export const tryTakeScanSlot = createLimiter({
+  name: "scan",
+  envVar: "SCAN_MAX_REQUESTS_PER_VISITOR_PER_MIN",
+  defaultLimit: 5,
+  windowMs: 60_000,
+});
+
+/**
+ * /api/checkout: moderate. A legitimate visitor clicks "unlock" or
+ * "subscribe" only a handful of times a minute at most — once, plus a retry
+ * or two after a declined card or a slow redirect — so this just needs to
+ * block scripted spam-creation of Checkout Sessions, not a real shopper.
+ */
+export const tryTakeCheckoutSlot = createLimiter({
+  name: "checkout",
+  envVar: "CHECKOUT_MAX_REQUESTS_PER_VISITOR_PER_MIN",
+  defaultLimit: 10,
+  windowMs: 60_000,
+});
+
+/**
+ * /api/scan/[id]/deepen: strict. This runs a real ~5-minute active scan —
+ * the single most expensive operation in the app — so one visitor gets
+ * about one every 10 minutes, not one a minute like the passive scan.
+ */
+export const tryTakeDeepenSlot = createLimiter({
+  name: "deepen",
+  envVar: "DEEPEN_MAX_REQUESTS_PER_VISITOR_PER_10MIN",
+  defaultLimit: 1,
+  windowMs: 10 * 60_000,
+});
+
+/**
+ * /api/scan/[id]/rescan: strict, same cost profile as deepen (another real
+ * active scan), so it gets the same tight budget.
+ */
+export const tryTakeRescanSlot = createLimiter({
+  name: "rescan",
+  envVar: "RESCAN_MAX_REQUESTS_PER_VISITOR_PER_10MIN",
+  defaultLimit: 1,
+  windowMs: 10 * 60_000,
+});

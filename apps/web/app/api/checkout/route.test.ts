@@ -6,6 +6,14 @@ import type { ScanReport } from "@secscan/shared/types";
 import { saveScan } from "../../../lib/store";
 import { POST } from "./route";
 
+// Each test gets its own visitor IP, so one test's checkout attempts never
+// count against another's rate-limit budget.
+let visitorCounter = 0;
+function nextVisitorIp(): string {
+  visitorCounter += 1;
+  return `203.0.113.${visitorCounter}`;
+}
+
 // Next.js's ambient types declare NODE_ENV readonly; it's an ordinary
 // mutable env var at runtime, so cast past that for this test only.
 const env = process.env as Record<string, string | undefined>;
@@ -19,9 +27,10 @@ async function seedScan(): Promise<string> {
   return id;
 }
 
-function request(id: string): Request {
+function request(id: string, ip = nextVisitorIp()): Request {
   return new Request("http://localhost/api/checkout", {
     method: "POST",
+    headers: { "x-forwarded-for": ip },
     body: JSON.stringify({ id }),
   });
 }
@@ -76,6 +85,38 @@ test("with NODE_ENV unset entirely, dev mode still unlocks (fails open only when
     assert.equal(body.devMode, true);
   } finally {
     restore(original);
+  }
+});
+
+test("a visitor over the checkout rate limit gets a 429, not an unlock attempt", async () => {
+  const original = {
+    NODE_ENV: env.NODE_ENV,
+    STRIPE_SECRET_KEY: env.STRIPE_SECRET_KEY,
+    CHECKOUT_MAX_REQUESTS_PER_VISITOR_PER_MIN: env.CHECKOUT_MAX_REQUESTS_PER_VISITOR_PER_MIN,
+  };
+  try {
+    delete env.STRIPE_SECRET_KEY;
+    env.NODE_ENV = "development";
+    env.CHECKOUT_MAX_REQUESTS_PER_VISITOR_PER_MIN = "1";
+
+    const ip = nextVisitorIp();
+    const idA = await seedScan();
+    const idB = await seedScan();
+
+    const first = await POST(request(idA, ip));
+    assert.equal(first.status, 200, "the first attempt is under the limit");
+
+    const second = await POST(request(idB, ip));
+    const body = await second.json();
+    assert.equal(second.status, 429);
+    assert.match(body.error, /too many/i);
+    assert.ok(second.headers.get("Retry-After"));
+  } finally {
+    restore(original);
+    delete (env as Record<string, string | undefined>).CHECKOUT_MAX_REQUESTS_PER_VISITOR_PER_MIN;
+    if (original.CHECKOUT_MAX_REQUESTS_PER_VISITOR_PER_MIN !== undefined) {
+      env.CHECKOUT_MAX_REQUESTS_PER_VISITOR_PER_MIN = original.CHECKOUT_MAX_REQUESTS_PER_VISITOR_PER_MIN;
+    }
   }
 });
 

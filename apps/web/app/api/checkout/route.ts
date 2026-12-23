@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { getScan, unlockScan } from "../../../lib/store";
 import { isProductionEnv } from "../../../lib/env";
+import { tryTakeCheckoutSlot, visitorKey } from "../../../lib/rateLimit";
 
 /**
  * TODO(Jake): once STRIPE_SECRET_KEY is set, replace the dev-mode branch
@@ -20,6 +21,14 @@ import { isProductionEnv } from "../../../lib/env";
  * `checkout.session.completed` instead of this route doing it directly.
  */
 export async function POST(request: Request) {
+  const waitMs = tryTakeCheckoutSlot(visitorKey(request));
+  if (waitMs > 0) {
+    return NextResponse.json(
+      { error: "Too many checkout attempts from this address — wait a bit and try again." },
+      { status: 429, headers: { "Retry-After": String(Math.ceil(waitMs / 1000)) } }
+    );
+  }
+
   const { id } = await request.json();
   const record = await getScan(id);
   if (!record) {
