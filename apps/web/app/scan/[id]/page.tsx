@@ -3,24 +3,15 @@ import Link from "next/link";
 import { getScan } from "../../../lib/store";
 import { toTeaser } from "@secscan/shared/types";
 import UnlockButton from "./UnlockButton";
+import { severityColor } from "../../../lib/theme";
 
-const severityColor: Record<string, string> = {
-  critical: "#ff4d4f",
-  high: "#ff8c42",
-  medium: "#ffc542",
-  low: "#8ab4f8",
-};
+const SCAN_ID = /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
 
 export default async function ScanResultsPage({ params }: { params: { id: string } }) {
-  // A malformed id (not a valid scan link) should look like "not found," not
-  // crash to a raw error page — a stack trace is the last thing a visitor
-  // should see on a security product.
-  let record;
-  try {
-    record = await getScan(params.id);
-  } catch {
-    return notFound();
-  }
+  // A malformed id isn't a scan link. Any other failure must not look like one:
+  // a customer would think the report they paid for is gone.
+  if (!SCAN_ID.test(params.id)) return notFound();
+  const record = await getScan(params.id);
   if (!record) return notFound();
 
   const { report, unlocked } = record;
@@ -81,25 +72,22 @@ export default async function ScanResultsPage({ params }: { params: { id: string
       )}
 
       <div style={{ marginTop: 24 }}>
-        {report.findings.map((finding) => (
+        {report.findings.map((finding, index) => (
           <div
-            key={finding.id}
+            key={unlocked ? finding.id : index}
             style={{
               padding: 16,
               border: "1px solid #2a2d35",
               borderRadius: 8,
               marginBottom: 12,
-              filter: unlocked ? "none" : "blur(6px)",
-              userSelect: unlocked ? "auto" : "none",
-              pointerEvents: unlocked ? "auto" : "none",
             }}
           >
             <strong style={{ color: severityColor[finding.severity] }}>
               [{finding.severity.toUpperCase()}]
             </strong>{" "}
-            {finding.title}
-            {unlocked && (
+            {unlocked ? (
               <>
+                {finding.title}
                 <p style={{ opacity: 0.8, marginTop: 8 }}>{finding.detail}</p>
                 <pre
                   style={{
@@ -112,6 +100,15 @@ export default async function ScanResultsPage({ params }: { params: { id: string
                   {finding.fixPrompt}
                 </pre>
               </>
+            ) : (
+              // The real title, detail and fixPrompt never reach this page's
+              // HTML when locked — a blurred version of the real text is
+              // still readable via view-source or by disabling CSS, which a
+              // security product can't afford. This placeholder carries no
+              // information about what was actually found.
+              <span style={{ filter: "blur(6px)", userSelect: "none" }}>
+                Unlock the full report to see this finding's title and the exact fix.
+              </span>
             )}
           </div>
         ))}

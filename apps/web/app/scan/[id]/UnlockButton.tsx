@@ -1,10 +1,11 @@
 "use client";
 
 import { useState } from "react";
-import { useRouter } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 
 export default function UnlockButton({ scanId }: { scanId: string }) {
   const router = useRouter();
+  const searchParams = useSearchParams();
   const [loading, setLoading] = useState(false);
 
   async function unlock() {
@@ -12,9 +13,14 @@ export default function UnlockButton({ scanId }: { scanId: string }) {
     const res = await fetch("/api/checkout", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ id: scanId }),
+      body: JSON.stringify({ id: scanId, source: searchParams.get("src") }),
     });
     const data = await res.json();
+    if (data.url) {
+      // Real Stripe Checkout: leave the app entirely for Stripe's page.
+      window.location.assign(data.url);
+      return;
+    }
     setLoading(false);
     if (data.redirectUrl) {
       router.push(data.redirectUrl);
@@ -28,6 +34,7 @@ export default function UnlockButton({ scanId }: { scanId: string }) {
     <button
       onClick={unlock}
       disabled={loading}
+      className="btn-primary"
       style={{
         padding: "14px 28px",
         fontSize: 16,

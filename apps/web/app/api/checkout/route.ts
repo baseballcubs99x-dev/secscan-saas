@@ -1,32 +1,34 @@
 import { NextResponse } from "next/server";
 import { getScan, unlockScan } from "../../../lib/store";
 import { isProductionEnv } from "../../../lib/env";
+import { getStripe } from "../../../lib/stripe";
+import { getAttributionSource } from "../../../lib/attribution";
 
-/**
- * TODO(Jake): once STRIPE_SECRET_KEY is set, replace the dev-mode branch
- * below with a real Stripe Checkout Session:
- *
- *   const stripe = new Stripe(process.env.STRIPE_SECRET_KEY!);
- *   const session = await stripe.checkout.sessions.create({
- *     mode: "payment", // or "subscription" for the $19/mo re-scan plan
- *     line_items: [{ price: "price_...", quantity: 1 }],
- *     success_url: `${origin}/scan/${id}?unlocked=1`,
- *     cancel_url: `${origin}/scan/${id}`,
- *     metadata: { scanId: id },
- *   });
- *   return NextResponse.json({ url: session.url });
- *
- * Then app/api/webhooks/stripe/route.ts calls unlockScan(scanId) on
- * `checkout.session.completed` instead of this route doing it directly.
- */
+/** Which Stripe Price to sell, and in what mode. */
+const PLANS = {
+  // The $29 one-time full-report unlock.
+  once: { envVar: "STRIPE_PRICE_UNLOCK", mode: "payment" as const },
+  // The $19/mo continuous re-scan plan.
+  monthly: { envVar: "STRIPE_PRICE_RESCAN", mode: "subscription" as const },
+};
+
 export async function POST(request: Request) {
-  const { id } = await request.json();
+  const body = await request.json();
+  const id = body?.id;
+  const plan = body?.plan === "monthly" ? "monthly" : "once";
+  const source = getAttributionSource(body?.source);
+
+  if (!id || typeof id !== "string") {
+    return NextResponse.json({ error: "Missing id" }, { status: 400 });
+  }
+
   const record = await getScan(id);
   if (!record) {
     return NextResponse.json({ error: "Scan not found" }, { status: 404 });
   }
 
-  if (!process.env.STRIPE_SECRET_KEY) {
+  const stripe = getStripe();
+  if (!stripe) {
     // Without Stripe keys there is no way to verify payment, so a production
     // deploy must refuse to unlock rather than give the report away free.
     // Only non-production environments (`next dev`, or NODE_ENV left unset
@@ -45,11 +47,28 @@ export async function POST(request: Request) {
         { status: 500 }
       );
     }
-    return NextResponse.json({ devMode: true, redirectUrl: `/scan/${id}` });
+    return NextResponse.json({ devMode: true, redirectUrl: `/scan/${id}`, source });
   }
 
-  return NextResponse.json(
-    { error: "Stripe integration not wired up yet — see TODO in this file" },
-    { status: 501 }
-  );
+  const { envVar, mode } = PLANS[plan];
+  const price = process.env[envVar];
+  if (!price) {
+    return NextResponse.json({ error: `${envVar} isn't configured` }, { status: 500 });
+  }
+
+  const origin = request.headers.get("origin") ?? new URL(request.url).origin;
+  const session = await stripe.checkout.sessions.create({
+    mode,
+    line_items: [{ price, quantity: 1 }],
+    success_url: `${origin}/scan/${id}?unlocked=1`,
+    cancel_url: `${origin}/scan/${id}`,
+    // checkout.session.completed fires for both modes; the webhook reads
+    // this to know which scan to unlock without storing anything up front.
+    metadata: { scanId: id, source },
+  });
+
+  if (!session.url) {
+    return NextResponse.json({ error: "Stripe didn't return a checkout URL" }, { status: 502 });
+  }
+  return NextResponse.json({ url: session.url });
 }
