@@ -67,10 +67,16 @@ export default async function ScanResultsPage({ params }: { params: { id: string
             border: "1px solid #ffc542",
             borderRadius: 8,
             marginTop: 16,
+            display: "flex",
+            gap: 10,
+            alignItems: "flex-start",
           }}
         >
-          <strong style={{ color: "#ffc542" }}>Partial scan.</strong> We couldn't check everything on
-          this site, so there may be problems this report doesn't show.
+          <span aria-hidden>⚠️</span>
+          <span>
+            <strong style={{ color: "#ffc542" }}>Partial scan.</strong> We couldn't check everything
+            on this site, so there may be problems this report doesn't show.
+          </span>
         </p>
       )}
 
@@ -112,7 +118,13 @@ export default async function ScanResultsPage({ params }: { params: { id: string
       </div>
 
       {!unlocked && report.findings.length > 0 && (
-        <UnlockButton scanId={params.id} />
+        <div style={{ marginTop: 24 }}>
+          <p style={{ opacity: 0.8, marginBottom: 12 }}>
+            $29, one time, unlocks every finding above in full — exactly what's exposed, where, and
+            a ready-to-use fix prompt for each one you can hand to your coding tool or engineer.
+          </p>
+          <UnlockButton scanId={params.id} />
+        </div>
       )}
 
       <p style={{ marginTop: 32 }}>
