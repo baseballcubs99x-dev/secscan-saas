@@ -13,6 +13,7 @@ interface ScanRecord {
   unlocked: boolean;
   userId?: string;
   ownershipVerified: boolean;
+  ownershipVerifiedBy?: string;
 }
 
 // --- in-memory fallback -----------------------------------------------
@@ -41,7 +42,7 @@ export async function getScan(id: string): Promise<ScanRecord | undefined> {
   if (supabase) {
     const { data, error } = await supabase
       .from("scans")
-      .select("report, unlocked, user_id, ownership_verified")
+      .select("report, unlocked, user_id, ownership_verified, ownership_verified_by")
       .eq("id", id)
       .maybeSingle();
     if (error) throw new Error(`getScan failed: ${error.message}`);
@@ -51,6 +52,7 @@ export async function getScan(id: string): Promise<ScanRecord | undefined> {
       unlocked: data.unlocked as boolean,
       userId: (data.user_id as string | null) ?? undefined,
       ownershipVerified: Boolean(data.ownership_verified),
+      ownershipVerifiedBy: (data.ownership_verified_by as string | null) ?? undefined,
     };
   }
   return memoryScans.get(id);
@@ -78,13 +80,18 @@ export async function updateScanReport(id: string, report: ScanReport): Promise<
  * doesn't need to keep the tag/file/DNS proof live forever to keep seeing
  * their own report — see lib/reportAccess.ts, which calls this once
  * verifyOwnership first succeeds and skips re-checking after.
+ *
+ * Records *who* verified (`userId`) so the skip-re-check fast path only
+ * applies to that same account — a scan's ownership is proven by a person,
+ * not by the scan row itself, so a different signed-in account must still
+ * pass a real check.
  */
-export async function markOwnershipVerified(id: string): Promise<boolean> {
+export async function markOwnershipVerified(id: string, userId: string): Promise<boolean> {
   const supabase = getSupabaseAdmin();
   if (supabase) {
     const { error, count } = await supabase
       .from("scans")
-      .update({ ownership_verified: true }, { count: "exact" })
+      .update({ ownership_verified: true, ownership_verified_by: userId }, { count: "exact" })
       .eq("id", id);
     if (error) throw new Error(`markOwnershipVerified failed: ${error.message}`);
     return (count ?? 0) > 0;
@@ -92,6 +99,7 @@ export async function markOwnershipVerified(id: string): Promise<boolean> {
   const record = memoryScans.get(id);
   if (!record) return false;
   record.ownershipVerified = true;
+  record.ownershipVerifiedBy = userId;
   return true;
 }
 

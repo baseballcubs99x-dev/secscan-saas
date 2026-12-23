@@ -16,6 +16,9 @@ import { getUserIdFromRequest } from "./supabase";
  * Verified once, remembered after (`ownershipVerified` on the scan
  * record) — a customer shouldn't have to keep the proof live on their site
  * forever just to keep viewing a report they already unlocked both ways.
+ * That memory is scoped to the account that proved it (`ownershipVerifiedBy`):
+ * a scan row's "verified" flag means one specific account proved ownership,
+ * not that the scan itself is now public to any signed-in caller.
  */
 export type ReportAccessResult =
   | { status: 401; error: string }
@@ -29,9 +32,12 @@ export interface ReportAccessDeps {
   getUserId?: (request: Request) => Promise<string | undefined>;
   getScanById?: (
     id: string,
-  ) => Promise<{ report: ScanReport; unlocked: boolean; ownershipVerified: boolean } | undefined>;
+  ) => Promise<
+    | { report: ScanReport; unlocked: boolean; ownershipVerified: boolean; ownershipVerifiedBy?: string }
+    | undefined
+  >;
   verifyOwnership?: typeof verifyOwnership;
-  markOwnershipVerified?: (id: string) => Promise<boolean>;
+  markOwnershipVerified?: (id: string, userId: string) => Promise<boolean>;
 }
 
 /** Resolves what a caller may see of a scan's full report. Never throws. */
@@ -57,7 +63,7 @@ export async function getUnlockedReport(
   if (!record.unlocked) {
     return { status: 402, error: "Unlock this report first." };
   }
-  if (record.ownershipVerified) {
+  if (record.ownershipVerified && record.ownershipVerifiedBy === userId) {
     return { status: 200, report: record.report };
   }
 
@@ -83,6 +89,6 @@ export async function getUnlockedReport(
     };
   }
 
-  await remember(scanId);
+  await remember(scanId, userId);
   return { status: 200, report: record.report };
 }
