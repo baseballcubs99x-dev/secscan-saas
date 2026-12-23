@@ -1,4 +1,5 @@
 import { notFound } from "next/navigation";
+import Link from "next/link";
 import { getScan } from "../../../lib/store";
 import { toTeaser } from "@secscan/shared/types";
 import UnlockButton from "./UnlockButton";
@@ -11,7 +12,15 @@ const severityColor: Record<string, string> = {
 };
 
 export default async function ScanResultsPage({ params }: { params: { id: string } }) {
-  const record = await getScan(params.id);
+  // A malformed id (not a valid scan link) should look like "not found," not
+  // crash to a raw error page — a stack trace is the last thing a visitor
+  // should see on a security product.
+  let record;
+  try {
+    record = await getScan(params.id);
+  } catch {
+    return notFound();
+  }
   if (!record) return notFound();
 
   const { report, unlocked } = record;
@@ -111,6 +120,12 @@ export default async function ScanResultsPage({ params }: { params: { id: string
       {!unlocked && report.findings.length > 0 && (
         <UnlockButton scanId={params.id} />
       )}
+
+      <p style={{ marginTop: 32 }}>
+        <Link href="/" style={{ color: "#8ab4f8" }}>
+          ← Scan another site
+        </Link>
+      </p>
     </main>
   );
 }

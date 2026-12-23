@@ -45,14 +45,17 @@ export default function Home() {
   }
 
   return (
-    <main style={{ maxWidth: 640, margin: "80px auto", fontFamily: "sans-serif" }}>
-      <p style={{ textAlign: "right" }}>
+    <main style={{ maxWidth: 640, margin: "0 auto", padding: "64px 24px 48px" }}>
+      <p style={{ textAlign: "right", marginTop: -32 }}>
         <Link href="/account" style={{ color: "#8ab4f8" }}>
           Account
         </Link>
       </p>
       <h1>Is your AI-built app leaking secrets?</h1>
-      <p style={{ opacity: 0.8 }}>Paste your URL. We'll scan it in 15 seconds.</p>
+      <p style={{ opacity: 0.8 }}>
+        Paste your URL. We'll check it for exposed API keys, open admin routes and other
+        vibe-coding mistakes in about 15 seconds — free, no signup.
+      </p>
       <form onSubmit={handleSubmit}>
         <input
           type="url"
@@ -82,13 +85,61 @@ export default function Home() {
             color: "white",
             border: "none",
             borderRadius: 8,
-            cursor: "pointer",
+            cursor: loading ? "default" : "pointer",
+            display: "inline-flex",
+            alignItems: "center",
+            gap: 10,
           }}
         >
-          {loading ? "Scanning..." : "Scan my site"}
+          {loading && (
+            <span
+              aria-hidden
+              style={{
+                width: 14,
+                height: 14,
+                borderRadius: "50%",
+                border: "2px solid rgba(255,255,255,0.4)",
+                borderTopColor: "#fff",
+                animation: "secscan-spin 0.7s linear infinite",
+              }}
+            />
+          )}
+          {loading ? "Scanning your site…" : "Scan my site"}
         </button>
       </form>
-      {error && <p role="alert" style={{ color: "#ff4d4f" }}>{error}</p>}
+      {error && (
+        <p role="alert" style={{ color: "#ff4d4f" }}>
+          {error}
+        </p>
+      )}
+
+      <div
+        style={{
+          marginTop: 56,
+          paddingTop: 32,
+          borderTop: "1px solid #1c1f28",
+        }}
+      >
+        <h2 style={{ fontSize: 15, textTransform: "uppercase", letterSpacing: "0.04em", opacity: 0.6 }}>
+          What we check
+        </h2>
+        <ul style={{ opacity: 0.85, lineHeight: 1.8, paddingLeft: 20 }}>
+          <li>API keys and secrets exposed in client-side code</li>
+          <li>Database and backend misconfigurations reachable from the public internet</li>
+          <li>Admin and debug routes left open without authentication</li>
+          <li>Rate limiting gaps that let anyone hammer your endpoints</li>
+        </ul>
+        <p style={{ opacity: 0.6, fontSize: 14 }}>
+          The free scan only reads your site's public pages, the same way a visitor's browser
+          would — see your full, severity-ranked report (with exact fixes) for $29.
+        </p>
+      </div>
+
+      <style>{`
+        @keyframes secscan-spin {
+          to { transform: rotate(360deg); }
+        }
+      `}</style>
     </main>
   );
 }
