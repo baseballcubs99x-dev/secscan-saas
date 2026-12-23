@@ -2,6 +2,7 @@ import type Stripe from "stripe";
 import { NextResponse } from "next/server";
 import { unlockScan } from "../../../../lib/store";
 import { getStripe } from "../../../../lib/stripe";
+import { upsertSubscription } from "../../../../lib/subscriptions";
 
 export async function POST(request: Request) {
   const secret = process.env.STRIPE_WEBHOOK_SECRET;
@@ -43,6 +44,29 @@ export async function POST(request: Request) {
         // this payment as fulfilled while the scan stays locked forever.
         return NextResponse.json({ error: `unlockScan failed for ${scanId}` }, { status: 500 });
       }
+    }
+  }
+
+  if (
+    event.type === "customer.subscription.created" ||
+    event.type === "customer.subscription.updated" ||
+    event.type === "customer.subscription.deleted"
+  ) {
+    const subscription = event.data.object as Stripe.Subscription;
+    // Set on the Subscription object by checkout's subscription_data.metadata
+    // (see app/api/checkout/route.ts) — it survives renewals and status
+    // changes, so every one of these events carries it, not just the first.
+    const userId = subscription.metadata?.userId;
+    if (userId) {
+      await upsertSubscription({
+        userId,
+        stripeCustomerId:
+          typeof subscription.customer === "string" ? subscription.customer : subscription.customer.id,
+        stripeSubscriptionId: subscription.id,
+        // "deleted" subscriptions already report status "canceled" themselves,
+        // so the same upsert works for all three event types.
+        status: subscription.status,
+      });
     }
   }
 

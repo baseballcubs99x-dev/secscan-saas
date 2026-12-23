@@ -5,6 +5,7 @@ import Stripe from "stripe";
 import mockReport from "@secscan/shared/mock-report.json";
 import type { ScanReport } from "@secscan/shared/types";
 import { getScan, saveScan } from "../../../../lib/store";
+import { getSubscriptionForUser } from "../../../../lib/subscriptions";
 import { POST } from "./route";
 
 // Next.js's ambient types declare NODE_ENV readonly; it's an ordinary
@@ -169,6 +170,103 @@ test("an unrelated event type is accepted but doesn't unlock anything", async ()
 
     const record = await getScan(id);
     assert.equal(record?.unlocked, false);
+  } finally {
+    restore(original);
+  }
+});
+
+test("customer.subscription.created marks the user's subscription active", async () => {
+  const original = { STRIPE_SECRET_KEY: env.STRIPE_SECRET_KEY, STRIPE_WEBHOOK_SECRET: env.STRIPE_WEBHOOK_SECRET };
+  try {
+    env.STRIPE_SECRET_KEY = "sk_test_dummy";
+    env.STRIPE_WEBHOOK_SECRET = WEBHOOK_SECRET;
+    const body = JSON.stringify({
+      type: "customer.subscription.created",
+      data: {
+        object: {
+          id: "sub_abc",
+          customer: "cus_abc",
+          status: "active",
+          metadata: { userId: "user-sub-1" },
+        },
+      },
+    });
+
+    const res = await POST(signedRequest(body));
+    assert.equal(res.status, 200);
+
+    const subscription = await getSubscriptionForUser("user-sub-1");
+    assert.equal(subscription?.status, "active");
+    assert.equal(subscription?.stripeCustomerId, "cus_abc");
+  } finally {
+    restore(original);
+  }
+});
+
+test("customer.subscription.updated to past_due replaces the same row rather than adding one", async () => {
+  const original = { STRIPE_SECRET_KEY: env.STRIPE_SECRET_KEY, STRIPE_WEBHOOK_SECRET: env.STRIPE_WEBHOOK_SECRET };
+  try {
+    env.STRIPE_SECRET_KEY = "sk_test_dummy";
+    env.STRIPE_WEBHOOK_SECRET = WEBHOOK_SECRET;
+    const created = JSON.stringify({
+      type: "customer.subscription.created",
+      data: { object: { id: "sub_xyz", customer: "cus_xyz", status: "active", metadata: { userId: "user-sub-2" } } },
+    });
+    await POST(signedRequest(created));
+
+    const updated = JSON.stringify({
+      type: "customer.subscription.updated",
+      data: { object: { id: "sub_xyz", customer: "cus_xyz", status: "past_due", metadata: { userId: "user-sub-2" } } },
+    });
+    const res = await POST(signedRequest(updated));
+    assert.equal(res.status, 200);
+
+    const subscription = await getSubscriptionForUser("user-sub-2");
+    assert.equal(subscription?.status, "past_due");
+  } finally {
+    restore(original);
+  }
+});
+
+test("customer.subscription.deleted cancels the subscription", async () => {
+  const original = { STRIPE_SECRET_KEY: env.STRIPE_SECRET_KEY, STRIPE_WEBHOOK_SECRET: env.STRIPE_WEBHOOK_SECRET };
+  try {
+    env.STRIPE_SECRET_KEY = "sk_test_dummy";
+    env.STRIPE_WEBHOOK_SECRET = WEBHOOK_SECRET;
+    const created = JSON.stringify({
+      type: "customer.subscription.created",
+      data: { object: { id: "sub_del", customer: "cus_del", status: "active", metadata: { userId: "user-sub-3" } } },
+    });
+    await POST(signedRequest(created));
+
+    const deleted = JSON.stringify({
+      type: "customer.subscription.deleted",
+      data: { object: { id: "sub_del", customer: "cus_del", status: "canceled", metadata: { userId: "user-sub-3" } } },
+    });
+    const res = await POST(signedRequest(deleted));
+    assert.equal(res.status, 200);
+
+    const subscription = await getSubscriptionForUser("user-sub-3");
+    assert.equal(subscription?.status, "canceled");
+  } finally {
+    restore(original);
+  }
+});
+
+test("a subscription event with no userId metadata is accepted but recorded nowhere", async () => {
+  const original = { STRIPE_SECRET_KEY: env.STRIPE_SECRET_KEY, STRIPE_WEBHOOK_SECRET: env.STRIPE_WEBHOOK_SECRET };
+  try {
+    env.STRIPE_SECRET_KEY = "sk_test_dummy";
+    env.STRIPE_WEBHOOK_SECRET = WEBHOOK_SECRET;
+    const body = JSON.stringify({
+      type: "customer.subscription.created",
+      data: { object: { id: "sub_no_meta", customer: "cus_no_meta", status: "active", metadata: {} } },
+    });
+
+    const res = await POST(signedRequest(body));
+    assert.equal(res.status, 200);
+    // No assertion possible on "nowhere" beyond not throwing — there's no
+    // userId to look it up by, which is the point of this test.
   } finally {
     restore(original);
   }

@@ -4,6 +4,7 @@ import { test } from "node:test";
 import mockReport from "@secscan/shared/mock-report.json";
 import type { ScanReport } from "@secscan/shared/types";
 import { saveScan } from "../../../lib/store";
+import { getSubscriptionForUser } from "../../../lib/subscriptions";
 import { POST } from "./route";
 
 // Next.js's ambient types declare NODE_ENV readonly; it's an ordinary
@@ -104,6 +105,69 @@ test("with STRIPE_SECRET_KEY set but no STRIPE_PRICE_UNLOCK, fails clearly inste
 test("missing id is rejected before any lookup", async () => {
   const res = await POST(new Request("http://localhost/api/checkout", { method: "POST", body: "{}" }));
   assert.equal(res.status, 400);
+});
+
+function monthlyRequest(): Request {
+  return new Request("http://localhost/api/checkout", {
+    method: "POST",
+    body: JSON.stringify({ plan: "monthly" }),
+  });
+}
+
+test("plan=monthly needs no scan id at all", async () => {
+  const original = { NODE_ENV: env.NODE_ENV, STRIPE_SECRET_KEY: env.STRIPE_SECRET_KEY };
+  try {
+    delete env.STRIPE_SECRET_KEY;
+    env.NODE_ENV = "development";
+
+    const res = await POST(monthlyRequest(), { getUserId: async () => "user-123" });
+    const body = await res.json();
+
+    assert.equal(res.status, 200);
+    assert.equal(body.devMode, true);
+    assert.equal(body.redirectUrl, "/account");
+  } finally {
+    restore(original);
+  }
+});
+
+test("plan=monthly without sign-in is rejected before Stripe is ever touched", async () => {
+  const res = await POST(monthlyRequest(), { getUserId: async () => undefined });
+  const body = await res.json();
+  assert.equal(res.status, 401);
+  assert.match(body.error, /sign in/i);
+});
+
+test("plan=monthly in dev mode marks the signed-in user's subscription active", async () => {
+  const original = { NODE_ENV: env.NODE_ENV, STRIPE_SECRET_KEY: env.STRIPE_SECRET_KEY };
+  try {
+    delete env.STRIPE_SECRET_KEY;
+    env.NODE_ENV = "development";
+
+    const res = await POST(monthlyRequest(), { getUserId: async () => "user-456" });
+    assert.equal(res.status, 200);
+
+    const subscription = await getSubscriptionForUser("user-456");
+    assert.equal(subscription?.status, "active");
+  } finally {
+    restore(original);
+  }
+});
+
+test("plan=monthly in production with no STRIPE_SECRET_KEY stays locked, same as plan=once", async () => {
+  const original = { NODE_ENV: env.NODE_ENV, STRIPE_SECRET_KEY: env.STRIPE_SECRET_KEY };
+  try {
+    delete env.STRIPE_SECRET_KEY;
+    env.NODE_ENV = "production";
+
+    const res = await POST(monthlyRequest(), { getUserId: async () => "user-789" });
+    const body = await res.json();
+
+    assert.equal(res.status, 503);
+    assert.equal(body.devMode, undefined);
+  } finally {
+    restore(original);
+  }
 });
 
 function restore(original: { NODE_ENV: string | undefined; STRIPE_SECRET_KEY: string | undefined }) {

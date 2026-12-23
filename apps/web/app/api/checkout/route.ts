@@ -3,6 +3,8 @@ import { getScan, unlockScan } from "../../../lib/store";
 import { isProductionEnv } from "../../../lib/env";
 import { getStripe } from "../../../lib/stripe";
 import { getAttributionSource } from "../../../lib/attribution";
+import { getUserIdFromRequest } from "../../../lib/supabase";
+import { upsertSubscription } from "../../../lib/subscriptions";
 
 /** Which Stripe Price to sell, and in what mode. */
 const PLANS = {
@@ -12,33 +14,62 @@ const PLANS = {
   monthly: { envVar: "STRIPE_PRICE_RESCAN", mode: "subscription" as const },
 };
 
-export async function POST(request: Request) {
+export interface CheckoutDeps {
+  getUserId?: (request: Request) => Promise<string | undefined>;
+}
+
+export async function POST(request: Request, deps: CheckoutDeps = {}) {
+  const getUserId = deps.getUserId ?? getUserIdFromRequest;
   const body = await request.json();
   const id = body?.id;
   const plan = body?.plan === "monthly" ? "monthly" : "once";
   const source = getAttributionSource(body?.source);
 
-  if (!id || typeof id !== "string") {
+  // The one-time $29 unlock is for a specific scan; the $19/mo plan isn't
+  // tied to any one site, so it has no scan id to check.
+  if (plan === "once" && (!id || typeof id !== "string")) {
     return NextResponse.json({ error: "Missing id" }, { status: 400 });
   }
 
-  const record = await getScan(id);
-  if (!record) {
-    return NextResponse.json({ error: "Scan not found" }, { status: 404 });
+  if (plan === "once") {
+    const record = await getScan(id);
+    if (!record) {
+      return NextResponse.json({ error: "Scan not found" }, { status: 404 });
+    }
+  }
+
+  // The $19/mo plan needs an account to manage (cancel, see status on
+  // /account), so it requires sign-in; the one-time $29 unlock stays
+  // anonymous-friendly.
+  let userId: string | undefined;
+  if (plan === "monthly") {
+    userId = await getUserId(request);
+    if (!userId) {
+      return NextResponse.json({ error: "Sign in to subscribe to re-scans" }, { status: 401 });
+    }
   }
 
   const stripe = getStripe();
   if (!stripe) {
     // Without Stripe keys there is no way to verify payment, so a production
-    // deploy must refuse to unlock rather than give the report away free.
-    // Only non-production environments (`next dev`, or NODE_ENV left unset
-    // entirely) get the free dev-mode unlock, so the rest of the team isn't
-    // blocked on payment setup while building locally.
+    // deploy must refuse to unlock rather than give the report/subscription
+    // away free. Only non-production environments (`next dev`, or NODE_ENV
+    // left unset entirely) get the free dev-mode unlock, so the rest of the
+    // team isn't blocked on payment setup while building locally.
     if (isProductionEnv()) {
       return NextResponse.json(
         { error: "Payments aren't configured yet — unable to unlock this report." },
         { status: 503 }
       );
+    }
+    if (plan === "monthly") {
+      await upsertSubscription({
+        userId: userId!,
+        stripeCustomerId: "dev_mode",
+        stripeSubscriptionId: `dev_mode_${userId}`,
+        status: "active",
+      });
+      return NextResponse.json({ devMode: true, redirectUrl: `/account`, source });
     }
     const unlocked = await unlockScan(id);
     if (!unlocked) {
@@ -57,14 +88,22 @@ export async function POST(request: Request) {
   }
 
   const origin = request.headers.get("origin") ?? new URL(request.url).origin;
+  const successUrl = plan === "monthly" ? `${origin}/account` : `${origin}/scan/${id}?unlocked=1`;
+  const cancelUrl = plan === "monthly" ? `${origin}/account` : `${origin}/scan/${id}`;
   const session = await stripe.checkout.sessions.create({
     mode,
     line_items: [{ price, quantity: 1 }],
-    success_url: `${origin}/scan/${id}?unlocked=1`,
-    cancel_url: `${origin}/scan/${id}`,
+    success_url: successUrl,
+    cancel_url: cancelUrl,
     // checkout.session.completed fires for both modes; the webhook reads
     // this to know which scan to unlock without storing anything up front.
-    metadata: { scanId: id, source },
+    // Only meaningful for the one-time plan — the subscription plan isn't
+    // tied to a scan.
+    metadata: plan === "once" ? { scanId: id, source } : { source },
+    // Stripe copies this onto the Subscription object it creates, so the
+    // later customer.subscription.created/updated/deleted events carry
+    // userId directly — no lookup needed to know whose row to update.
+    ...(mode === "subscription" ? { subscription_data: { metadata: { userId: userId! } } } : {}),
   });
 
   if (!session.url) {
