@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { getScan, unlockScan } from "../../../lib/store";
+import { isProductionEnv } from "../../../lib/env";
 
 /**
  * TODO(Jake): once STRIPE_SECRET_KEY is set, replace the dev-mode branch
@@ -26,8 +27,17 @@ export async function POST(request: Request) {
   }
 
   if (!process.env.STRIPE_SECRET_KEY) {
-    // Dev mode: no Stripe keys configured yet, so unlock immediately
-    // instead of blocking the rest of the team on payment setup.
+    // Without Stripe keys there is no way to verify payment, so a production
+    // deploy must refuse to unlock rather than give the report away free.
+    // Only non-production environments (`next dev`, or NODE_ENV left unset
+    // entirely) get the free dev-mode unlock, so the rest of the team isn't
+    // blocked on payment setup while building locally.
+    if (isProductionEnv()) {
+      return NextResponse.json(
+        { error: "Payments aren't configured yet — unable to unlock this report." },
+        { status: 503 }
+      );
+    }
     const unlocked = await unlockScan(id);
     if (!unlocked) {
       return NextResponse.json(
