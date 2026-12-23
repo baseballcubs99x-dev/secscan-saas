@@ -73,6 +73,29 @@ const report = await runScan("https://example.com");
 | passive (default) | Reads the page and its same-origin scripts, and looks for keys in them | Any public site, including the funnel's |
 | active | Also tests whether the Supabase anon key can read tables, whether API routes answer without a login, and whether login routes slow down repeated attempts | Only sites you own or have permission to test |
 
+## Proving site ownership
+
+Customers get an active scan only for a site they control. All of this runs on
+the server and needs `SCANNER_OWNERSHIP_SECRET`.
+
+```ts
+import { ownershipInstructions, OwnershipError, runVerifiedScan, verifyOwnership } from "@secscan/scanner";
+
+const request = { url, accountId: user.id }; // the id from the session, never from the request body
+
+ownershipInstructions(request); // what to show: a file to upload or a DNS record to add
+await verifyOwnership(request); // for a "Check now" button; `problems` says what's wrong
+await runVerifiedScan(request); // checks again, then runs the active scan
+```
+
+- Use `runVerifiedScan` for customers, not `runScan` with `mode: "active"`,
+  which checks nothing. The proof must stay in place: it's checked every time,
+  because sites change hands.
+- The code is tied to one account and one exact host. Proof for `example.com`
+  doesn't cover `www.example.com` or `app.example.com`. If the site redirects
+  to another host, `runVerifiedScan` rejects and names the address to use.
+- A file can hold several codes, one per line.
+
 ## Severity
 
 | Finding | Severity |
@@ -107,6 +130,7 @@ there.
 - `src/index.ts`: `runScan`
 - `src/context.ts`: the contract between the engine, the checks and scoring
 - `src/checks/`: one file per check (`secrets`, `supabase`, `routes`, `rateLimit`)
+- `src/ownership.ts`: proof that a customer controls a site
 - `src/scoring.ts`: severity, titles, ids and fix prompts
 - `src/command.ts` and `src/cli.ts`: the `secscan` command
 
