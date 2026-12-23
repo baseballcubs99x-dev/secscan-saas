@@ -110,6 +110,14 @@ test.describe.serial("scan -> pay -> unlock -> verify", () => {
       const watcher2 = collectResponseBodies(otherPage);
       await otherPage.goto(`/scan/${scanId}`);
 
+      // FullReport's access check is async (it calls /api/scan/:id/report
+      // client-side after mount); wait for it to settle into a terminal
+      // state before asserting anything, or this check runs before the
+      // request even fires and passes for the wrong reason.
+      await expect(otherPage.getByText("Checking your access to this finding…")).toHaveCount(0, {
+        timeout: 10_000,
+      });
+
       // Whatever the gate shows for a stranger (signed-out-style "prove it" or
       // an error), the one property that must always hold: no finding content.
       await assertNoFindingLeak(otherPage, await watcher2.bodies());

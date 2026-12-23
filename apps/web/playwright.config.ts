@@ -18,6 +18,10 @@ export default defineConfig({
   retries: process.env.CI ? 1 : 0,
   workers: 1,
   reporter: process.env.CI ? [["github"], ["html", { open: "never" }]] : "list",
+  // Proving (or failing to prove) site ownership makes real network calls
+  // (DNS + two HTTP requests, see apps/scanner/src/ownership.ts) — the
+  // default 5s assertion timeout is too tight for that round trip.
+  expect: { timeout: 15_000 },
   use: {
     baseURL,
     trace: "retain-on-failure",
