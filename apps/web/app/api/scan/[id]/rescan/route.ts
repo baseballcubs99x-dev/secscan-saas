@@ -15,7 +15,7 @@ export const maxDuration = 60;
 export async function POST(request: Request, { params }: { params: { id: string } }) {
   const result = await rescanScan(request, params.id);
   if (result.status === 200) {
-    return NextResponse.json({ report: result.report });
+    return NextResponse.json({ teaser: result.teaser });
   }
   const { status, ...body } = result;
   return NextResponse.json(body, { status });

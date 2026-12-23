@@ -4,7 +4,7 @@ import { isProductionEnv } from "../../../lib/env";
 import { getStripe } from "../../../lib/stripe";
 import { getAttributionSource } from "../../../lib/attribution";
 import { getUserIdFromRequest } from "../../../lib/supabase";
-import { upsertSubscription } from "../../../lib/subscriptions";
+import { getSubscriptionForUser, isSubscriptionActive, upsertSubscription } from "../../../lib/subscriptions";
 
 /** Which Stripe Price to sell, and in what mode. */
 const PLANS = {
@@ -14,12 +14,21 @@ const PLANS = {
   monthly: { envVar: "STRIPE_PRICE_RESCAN", mode: "subscription" as const },
 };
 
+// The dev-mode fallback never talks to Stripe, so it has no real customer —
+// this sentinel marks that, and is never passed to a real Stripe API call.
+const DEV_MODE_CUSTOMER_ID = "dev_mode";
+
 export interface CheckoutDeps {
   getUserId?: (request: Request) => Promise<string | undefined>;
+  getSubscription?: typeof getSubscriptionForUser;
+  /** Overridable so tests can assert what's sent to Stripe without a real network call. */
+  getStripeClient?: typeof getStripe;
 }
 
 export async function POST(request: Request, deps: CheckoutDeps = {}) {
   const getUserId = deps.getUserId ?? getUserIdFromRequest;
+  const getSubscription = deps.getSubscription ?? getSubscriptionForUser;
+  const getStripeClient = deps.getStripeClient ?? getStripe;
   const body = await request.json();
   const id = body?.id;
   const plan = body?.plan === "monthly" ? "monthly" : "once";
@@ -42,14 +51,33 @@ export async function POST(request: Request, deps: CheckoutDeps = {}) {
   // /account), so it requires sign-in; the one-time $29 unlock stays
   // anonymous-friendly.
   let userId: string | undefined;
+  let existingSubscription: Awaited<ReturnType<typeof getSubscriptionForUser>>;
   if (plan === "monthly") {
     userId = await getUserId(request);
     if (!userId) {
       return NextResponse.json({ error: "Sign in to subscribe to re-scans" }, { status: 401 });
     }
+    existingSubscription = await getSubscription(userId);
   }
 
-  const stripe = getStripe();
+  const origin = request.headers.get("origin") ?? new URL(request.url).origin;
+  const stripe = getStripeClient();
+
+  // Never start a second subscription for someone who already has one —
+  // Stripe would happily create and bill a second, with no way to see or
+  // cancel the first one from this app. Send them to manage the existing
+  // one instead.
+  if (plan === "monthly" && isSubscriptionActive(existingSubscription)) {
+    if (stripe && existingSubscription!.stripeCustomerId !== DEV_MODE_CUSTOMER_ID) {
+      const portalSession = await stripe.billingPortal.sessions.create({
+        customer: existingSubscription!.stripeCustomerId,
+        return_url: `${origin}/account`,
+      });
+      return NextResponse.json({ url: portalSession.url });
+    }
+    return NextResponse.json({ error: "You already have an active re-scan subscription" }, { status: 409 });
+  }
+
   if (!stripe) {
     // Without Stripe keys there is no way to verify payment, so a production
     // deploy must refuse to unlock rather than give the report/subscription
@@ -65,7 +93,7 @@ export async function POST(request: Request, deps: CheckoutDeps = {}) {
     if (plan === "monthly") {
       await upsertSubscription({
         userId: userId!,
-        stripeCustomerId: "dev_mode",
+        stripeCustomerId: DEV_MODE_CUSTOMER_ID,
         stripeSubscriptionId: `dev_mode_${userId}`,
         status: "active",
       });
@@ -87,7 +115,14 @@ export async function POST(request: Request, deps: CheckoutDeps = {}) {
     return NextResponse.json({ error: `${envVar} isn't configured` }, { status: 500 });
   }
 
-  const origin = request.headers.get("origin") ?? new URL(request.url).origin;
+  // A past (e.g. cancelled) subscription's Stripe customer still identifies
+  // this person to Stripe — reusing it keeps one billing history/payment
+  // method instead of Stripe minting a fresh customer on every resubscribe.
+  const reusableCustomerId =
+    plan === "monthly" && existingSubscription && existingSubscription.stripeCustomerId !== DEV_MODE_CUSTOMER_ID
+      ? existingSubscription.stripeCustomerId
+      : undefined;
+
   const successUrl = plan === "monthly" ? `${origin}/account` : `${origin}/scan/${id}?unlocked=1`;
   const cancelUrl = plan === "monthly" ? `${origin}/account` : `${origin}/scan/${id}`;
   const session = await stripe.checkout.sessions.create({
@@ -95,6 +130,7 @@ export async function POST(request: Request, deps: CheckoutDeps = {}) {
     line_items: [{ price, quantity: 1 }],
     success_url: successUrl,
     cancel_url: cancelUrl,
+    ...(reusableCustomerId ? { customer: reusableCustomerId } : {}),
     // checkout.session.completed fires for both modes; the webhook reads
     // this to know which scan to unlock without storing anything up front.
     // Only meaningful for the one-time plan — the subscription plan isn't

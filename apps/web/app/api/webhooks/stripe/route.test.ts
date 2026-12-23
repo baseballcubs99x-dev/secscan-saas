@@ -19,6 +19,14 @@ async function seedScan(): Promise<string> {
   return id;
 }
 
+// These tests simulate in-order delivery: Stripe's canonical current state
+// (what route.ts now fetches via retrieveSubscription, see the out-of-order
+// test below) matches whatever this event's own payload says.
+function retrieveMatchingEvent(body: string) {
+  const object = JSON.parse(body).data.object;
+  return async (_stripe: Stripe, _id: string) => object as Stripe.Subscription;
+}
+
 function signedRequest(body: string, secret = WEBHOOK_SECRET): Request {
   // Pure local HMAC, no network call: safe to use in a unit test with a
   // throwaway key.
@@ -192,7 +200,7 @@ test("customer.subscription.created marks the user's subscription active", async
       },
     });
 
-    const res = await POST(signedRequest(body));
+    const res = await POST(signedRequest(body), { retrieveSubscription: retrieveMatchingEvent(body) });
     assert.equal(res.status, 200);
 
     const subscription = await getSubscriptionForUser("user-sub-1");
@@ -212,13 +220,13 @@ test("customer.subscription.updated to past_due replaces the same row rather tha
       type: "customer.subscription.created",
       data: { object: { id: "sub_xyz", customer: "cus_xyz", status: "active", metadata: { userId: "user-sub-2" } } },
     });
-    await POST(signedRequest(created));
+    await POST(signedRequest(created), { retrieveSubscription: retrieveMatchingEvent(created) });
 
     const updated = JSON.stringify({
       type: "customer.subscription.updated",
       data: { object: { id: "sub_xyz", customer: "cus_xyz", status: "past_due", metadata: { userId: "user-sub-2" } } },
     });
-    const res = await POST(signedRequest(updated));
+    const res = await POST(signedRequest(updated), { retrieveSubscription: retrieveMatchingEvent(updated) });
     assert.equal(res.status, 200);
 
     const subscription = await getSubscriptionForUser("user-sub-2");
@@ -237,13 +245,13 @@ test("customer.subscription.deleted cancels the subscription", async () => {
       type: "customer.subscription.created",
       data: { object: { id: "sub_del", customer: "cus_del", status: "active", metadata: { userId: "user-sub-3" } } },
     });
-    await POST(signedRequest(created));
+    await POST(signedRequest(created), { retrieveSubscription: retrieveMatchingEvent(created) });
 
     const deleted = JSON.stringify({
       type: "customer.subscription.deleted",
       data: { object: { id: "sub_del", customer: "cus_del", status: "canceled", metadata: { userId: "user-sub-3" } } },
     });
-    const res = await POST(signedRequest(deleted));
+    const res = await POST(signedRequest(deleted), { retrieveSubscription: retrieveMatchingEvent(deleted) });
     assert.equal(res.status, 200);
 
     const subscription = await getSubscriptionForUser("user-sub-3");
@@ -267,6 +275,63 @@ test("a subscription event with no userId metadata is accepted but recorded nowh
     assert.equal(res.status, 200);
     // No assertion possible on "nowhere" beyond not throwing — there's no
     // userId to look it up by, which is the point of this test.
+  } finally {
+    restore(original);
+  }
+});
+
+test("a late, out-of-order 'created' event doesn't reactivate a subscription Stripe already cancelled", async () => {
+  const original = { STRIPE_SECRET_KEY: env.STRIPE_SECRET_KEY, STRIPE_WEBHOOK_SECRET: env.STRIPE_WEBHOOK_SECRET };
+  try {
+    env.STRIPE_SECRET_KEY = "sk_test_dummy";
+    env.STRIPE_WEBHOOK_SECRET = WEBHOOK_SECRET;
+
+    // The event's own payload claims "active" — e.g. redelivered, or just
+    // slow to arrive — but Stripe's current canonical record (what
+    // retrieveSubscription fetches) already shows it cancelled.
+    const body = JSON.stringify({
+      type: "customer.subscription.created",
+      data: { object: { id: "sub_late", customer: "cus_late", status: "active", metadata: { userId: "user-sub-late" } } },
+    });
+
+    const res = await POST(signedRequest(body), {
+      retrieveSubscription: async () =>
+        ({
+          id: "sub_late",
+          customer: "cus_late",
+          status: "canceled",
+          metadata: { userId: "user-sub-late" },
+        }) as unknown as Stripe.Subscription,
+    });
+    assert.equal(res.status, 200);
+
+    const subscription = await getSubscriptionForUser("user-sub-late");
+    assert.equal(subscription?.status, "canceled");
+  } finally {
+    restore(original);
+  }
+});
+
+test("when retrieving the current subscription fails, the event's own object is used as a fallback", async () => {
+  const original = { STRIPE_SECRET_KEY: env.STRIPE_SECRET_KEY, STRIPE_WEBHOOK_SECRET: env.STRIPE_WEBHOOK_SECRET };
+  try {
+    env.STRIPE_SECRET_KEY = "sk_test_dummy";
+    env.STRIPE_WEBHOOK_SECRET = WEBHOOK_SECRET;
+
+    const body = JSON.stringify({
+      type: "customer.subscription.deleted",
+      data: { object: { id: "sub_fallback", customer: "cus_fallback", status: "canceled", metadata: { userId: "user-sub-fallback" } } },
+    });
+
+    const res = await POST(signedRequest(body), {
+      retrieveSubscription: async () => {
+        throw new Error("network error reaching Stripe");
+      },
+    });
+    assert.equal(res.status, 200);
+
+    const subscription = await getSubscriptionForUser("user-sub-fallback");
+    assert.equal(subscription?.status, "canceled");
   } finally {
     restore(original);
   }
