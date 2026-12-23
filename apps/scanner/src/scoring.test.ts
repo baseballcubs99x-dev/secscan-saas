@@ -47,6 +47,27 @@ const EXPECTED: Record<
     subject: "AWS key",
     title: "AWS access key ID exposed in client bundle",
   },
+  github_token: {
+    category: "exposed_secret",
+    severity: "critical",
+    id: "exposed_secret:github:1",
+    subject: "GitHub token",
+    title: "GitHub token exposed in client bundle",
+  },
+  slack_token: {
+    category: "exposed_secret",
+    severity: "critical",
+    id: "exposed_secret:slack:1",
+    subject: "Slack token",
+    title: "Slack token exposed in client bundle",
+  },
+  private_key_pem: {
+    category: "exposed_secret",
+    severity: "critical",
+    id: "exposed_secret:pem:1",
+    subject: "private key",
+    title: "private key exposed in client bundle",
+  },
   supabase_table_readable: {
     category: "database_exposure",
     severity: "high",
@@ -123,7 +144,7 @@ test("unproven kinds say to check first", () => {
 test("sorts most severe first", () => {
   const severities = scoreFindings([...KINDS].reverse().map((k) => raw(k))).map((f) => f.severity);
   assert.deepEqual(severities, [
-    ...Array(4).fill("critical"),
+    ...Array(7).fill("critical"),
     ...Array(2).fill("high"),
     ...Array(3).fill("medium"),
     "low",

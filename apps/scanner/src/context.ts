@@ -87,6 +87,9 @@ export type FindingKind =
   | "stripe_test_key"
   | "supabase_service_role"
   | "aws_access_key"
+  | "github_token"
+  | "slack_token"
+  | "private_key_pem"
   | "generic_secret"
   // checks/supabase.ts
   | "supabase_table_readable"

@@ -302,3 +302,68 @@ test("caps the number of keys, so a page full of fake ones stays fast", async ()
   assert.ok(findings.every((f) => f.kind === "stripe_live_key"), "known formats come first");
   assert.ok(elapsed < 3000, `took ${Math.round(elapsed)} ms`);
 });
+
+// Appended at the end of the file, after every other test: this file's
+// random() draws from one seeded counter shared across the whole run, so
+// adding draws anywhere earlier would shift every later test's values.
+
+const laterPrefixed: Array<[string, FindingKind, string, () => string]> = [
+  ["GitHub classic PAT", "github_token", "ghp_", () => random(36)],
+  ["GitHub OAuth", "github_token", "gho_", () => random(36)],
+  ["GitHub fine-grained PAT", "github_token", "github_pat_", () => random(22) + "_" + random(59)],
+  [
+    "Slack bot token",
+    "slack_token",
+    "xoxb-",
+    () => random(12, DIGITS) + "-" + random(12, DIGITS) + "-" + random(24),
+  ],
+  [
+    "Slack user token",
+    "slack_token",
+    "xoxp-",
+    () => random(12, DIGITS) + "-" + random(12, DIGITS) + "-" + random(24),
+  ],
+];
+
+for (const [name, kind, prefix, makeBody] of laterPrefixed) {
+  test(`finds and masks: ${name}`, async () => {
+    const body = makeBody();
+    const raw = prefix + body;
+    for (const source of [`x("${raw}")`, `{a:'${raw}'}`, `"A=1\\n${raw}\\nB"`, `Bearer ${raw}`, raw]) {
+      const findings = await scan([source]);
+      assert.equal(findings.length, 1, "one finding");
+      assert.equal(findings[0].kind, kind);
+      assert.equal(findings[0].category, "exposed_secret");
+      assert.equal(findings[0].location, `${PAGE}app-0.js`);
+      assert.ok(findings[0].detail.includes(`${prefix}${body.slice(0, 4)}****`), "masked form shown");
+      assertHidden(findings, raw, body);
+    }
+  });
+}
+
+function pemBody(lines: number): string {
+  return Array.from({ length: lines }, () => random(64, BASE62 + "+/")).join("\n");
+}
+
+test("finds a PEM-encoded private key, of any kind", async () => {
+  for (const label of ["RSA PRIVATE KEY", "PRIVATE KEY", "EC PRIVATE KEY", "OPENSSH PRIVATE KEY"]) {
+    const raw = `-----BEGIN ${label}-----\n${pemBody(4)}\n-----END ${label}-----`;
+    const findings = await scan([raw]);
+    assert.deepEqual(findings.map((f) => f.kind), ["private_key_pem"], label);
+    assert.equal(findings[0].category, "exposed_secret");
+    assert.ok(findings[0].detail.includes(`-----BEGIN ${label}-----`), "shows which kind, not the body");
+    assertHidden(findings, raw, pemBody(1).slice(0, 20));
+  }
+});
+
+test("a PEM block that never ends is not reported (so one attempt stays bounded)", async () => {
+  const findings = await scan([`-----BEGIN PRIVATE KEY-----\n${pemBody(4)}`]);
+  assert.deepEqual(findings, []);
+});
+
+test("a PEM block whose body is a placeholder is not reported", async () => {
+  const findings = await scan([
+    "-----BEGIN PRIVATE KEY-----\nyour-private-key-here\n-----END PRIVATE KEY-----",
+  ]);
+  assert.deepEqual(findings, []);
+});

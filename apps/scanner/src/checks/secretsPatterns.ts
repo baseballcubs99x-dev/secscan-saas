@@ -109,7 +109,56 @@ const KNOWN: KnownPattern[] = [
       return { kind: "aws_access_key", label: "AWS access key ID", raw, masked: mask(raw, prefix) };
     },
   },
+  {
+    // Classic PATs (ghp_), OAuth (gho_), server-to-server (ghs_), refresh (ghr_):
+    // fixed-length. Fine-grained PATs (github_pat_) are longer and self-delimited
+    // by an underscore before the random part, same shape as sk_org_live_ above.
+    regex: new RegExp(
+      `${START}(gh[pors]_)([A-Za-z0-9]{36,255})(?![A-Za-z0-9_-])|${START}(github_pat_)([A-Za-z0-9_]{20,255})(?![A-Za-z0-9_-])`,
+      "g",
+    ),
+    read: (match) => {
+      const [raw, prefix1, body1, prefix2, body2] = match;
+      const [prefix, body] = prefix1 ? [prefix1, body1] : [prefix2, body2];
+      return looksIssued(body)
+        ? { kind: "github_token", label: "GitHub token", raw, masked: mask(raw, prefix) }
+        : undefined;
+    },
+  },
+  {
+    // Bot (xoxb-), user (xoxp-), app-level (xoxa-/xapp-), refresh (xoxr-) tokens.
+    // Segments are digits and a random suffix, joined by hyphens Slack itself puts there.
+    regex: new RegExp(`${START}(xox[abpr]-|xapp-)([A-Za-z0-9-]{10,255})(?![A-Za-z0-9-])`, "g"),
+    read: ([raw, prefix, body]) =>
+      looksIssued(body.replace(/-/g, ""))
+        ? { kind: "slack_token", label: "Slack token", raw, masked: mask(raw, prefix) }
+        : undefined,
+  },
 ];
+
+/**
+ * A PEM-encoded private key block. Unlike the patterns above, its body is
+ * base64 wrapped across lines, not a single quoted token, so it needs its
+ * own shape rather than fitting ASSIGN/QUOTE. Bounded length keeps one
+ * attempt linear even on a hostile multi-megabyte page.
+ */
+const PEM_BLOCK = /-----BEGIN ([A-Z0-9 ]*PRIVATE KEY)-----([\s\S]{1,20000}?)-----END \1-----/g;
+
+export function findPemKeys(text: string): SecretMatch[] {
+  const found: SecretMatch[] = [];
+  for (const match of text.matchAll(PEM_BLOCK)) {
+    const [raw, label, body] = match;
+    // A doc/placeholder block says so in plain words instead of real base64.
+    if (!/[A-Za-z0-9+/]{32,}/.test(body) || isPlaceholder(body.replace(/\s/g, ""))) continue;
+    found.push({
+      kind: "private_key_pem",
+      label: `${label.replace(/\s*PRIVATE KEY$/, "") || "Private"} key`.trim() + " (PEM)",
+      raw,
+      masked: `-----BEGIN ${label}-----${STARS}-----END ${label}-----`,
+    });
+  }
+  return found;
+}
 
 function openAi(raw: string, prefix: string): SecretMatch {
   return { kind: "openai_key", label: "OpenAI API key", raw, masked: mask(raw, prefix) };
