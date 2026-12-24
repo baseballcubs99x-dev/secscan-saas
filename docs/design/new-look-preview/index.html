@@ -1,0 +1,154 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<title>SecScan new look preview</title>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700&family=Geist+Mono:wght@400;500&display=swap">
+<style>
+:root{--bg:#FFFFFF;--card:#FFFFFF;--tint:#F5F5F5;--ink:#0A0A0A;--soft:#525252;--line:#E0E0E0;--edge:#8F8F8F;--accent:#0A0A0A;--hover:#404040;--on:#FFFFFF;--deep:#0A0A0A;--code:#262626;--dsoft:#CFCFCF;--critical:#B42318;--medium:#854D0E;--tagt:#FFFFFF}
+:root{--sans:Geist,ui-sans-serif,-apple-system,"Segoe UI",sans-serif;--mono:"Geist Mono",ui-monospace,Menlo,monospace}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.55 var(--sans);overflow-x:clip}
+button,input{font:inherit}
+a{color:var(--accent);text-underline-offset:3px}
+h1,h2,h3,p{margin:0}
+h1{font-size:clamp(38px,5.6vw,60px);line-height:1.05;letter-spacing:-.035em;font-weight:650;text-wrap:balance}
+h2{font-size:clamp(28px,3.4vw,40px);line-height:1.12;letter-spacing:-.025em;font-weight:650;text-wrap:balance}
+h3{font-size:19px;line-height:1.3;font-weight:600;letter-spacing:-.01em}
+:focus-visible{outline:3px solid var(--accent);outline-offset:3px;border-radius:4px}
+.wrap{max-width:1120px;margin:auto;padding-inline:24px}
+.soft{color:var(--soft)}.small{font-size:15px}
+/* preview switcher, not part of the design */
+.pre{background:#000;border-bottom:1px solid #3a3a3a;color:#fff;font-size:14px}
+.pre .wrap{display:flex;flex-wrap:wrap;gap:4px 8px;align-items:center;padding-block:6px}
+.pre a{color:#fff;text-decoration:none;padding:9px 12px;border-radius:6px}
+.pre a[aria-current]{background:#fff;color:#000}
+header .wrap{display:flex;align-items:center;gap:28px;height:76px}
+.logo{display:flex;align-items:center;gap:10px;font-weight:700;font-size:20px;letter-spacing:-.02em;color:var(--ink);text-decoration:none;margin-right:auto}
+.logo svg{width:30px;height:30px}
+nav{display:flex;gap:26px}nav a{color:var(--ink);text-decoration:none;font-size:16px;font-weight:500;padding-block:10px}nav a:hover{text-decoration:underline}
+.btn{background:var(--accent);color:var(--on);border:0;border-radius:8px;padding:0 24px;min-height:52px;font-weight:600;cursor:pointer;text-decoration:none;display:inline-flex;align-items:center;justify-content:center;white-space:nowrap}
+.btn:hover{background:var(--hover)}
+.btn.line{background:none;color:var(--accent);border:1px solid var(--accent);min-height:44px;padding-inline:16px;font-size:15px}.btn.line:hover{background:var(--tint)}
+.hero{display:grid;grid-template-columns:minmax(0,1.08fr) minmax(0,1fr);gap:64px;align-items:center;padding-block:72px 96px}
+.hero .lead{font-size:20px;color:var(--soft);margin:22px 0 30px;max-width:33em}
+.scan{display:flex;gap:6px;background:var(--card);border:1px solid var(--edge);border-radius:12px;padding:6px}
+.scan:focus-within{border-color:var(--accent);box-shadow:0 0 0 1px var(--accent)}
+.scan input{flex:1;border:0;background:none;padding:0 14px;min-height:52px;color:var(--ink);outline:0}
+.scan input::placeholder{color:var(--soft)}
+.under{margin-top:14px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px}
+.shot{box-shadow:0 24px 60px -24px #1c191738}
+.shot .top{padding:22px 24px;border-bottom:1px solid var(--line)}
+.shot .body{padding:22px 24px}
+.tag{display:inline-block;font-size:14px;font-weight:600;padding:3px 10px;border-radius:6px;color:var(--tagt);background:var(--critical)}
+.tag.medium{background:var(--medium)}
+code,pre{font-family:var(--mono);font-size:14.5px}
+code{overflow-wrap:anywhere}
+.where{margin-top:14px;padding:12px 14px;background:var(--tint);border-radius:8px}
+.band{background:var(--deep);color:#fff;padding-block:88px}
+.band .soft{color:var(--dsoft)}
+.ba{display:grid;grid-template-columns:1fr 1fr;gap:56px;margin-top:44px}
+.ba p{font-size:18px;margin-top:10px}
+.ba pre{white-space:pre-wrap;overflow-wrap:anywhere;margin:18px 0 0;background:var(--code);padding:18px;border-radius:8px;line-height:1.6}
+.sec{padding-block:96px}
+.price{display:grid;grid-template-columns:1fr 1fr;gap:24px;margin-top:40px}
+.price .card{padding:32px}
+.price strong{display:block;font-size:44px;letter-spacing:-.03em;line-height:1;margin:14px 0 18px}
+.price ul{margin:0;padding-left:20px}.price li{margin-block:7px}
+footer{border-top:1px solid var(--line);padding-block:36px}
+footer .wrap{display:flex;flex-wrap:wrap;gap:16px 40px;justify-content:space-between}
+footer p{max-width:34em}footer nav a{font-size:15px;color:var(--soft)}
+.rep{max-width:820px;margin:auto;padding:56px 24px 96px}
+.rep h1{font-size:clamp(36px,5vw,52px);margin:8px 0 14px}
+.sum{display:flex;flex-wrap:wrap;gap:8px 32px;padding-block:20px;margin:28px 0;border-block:1px solid var(--line)}
+.sum b{font-size:26px;letter-spacing:-.02em;margin-right:7px}
+.find{padding:26px;margin-bottom:16px}
+.find h3{margin:14px 0 8px;font-size:21px}
+.lock{display:flex;gap:16px;align-items:center;padding:20px 26px;margin-bottom:12px}
+.lock div{flex:1}.lock svg{width:20px;flex:none;color:var(--soft)}
+.buy{background:var(--deep);color:#fff;border-radius:12px;padding:34px;margin-top:28px}
+.buy p{color:var(--dsoft);margin:12px 0 22px}
+.buy .btn{background:#fff;color:#111}.buy .btn:hover{background:#E8E8E8}
+.fix{margin-top:20px;border:1px solid var(--line);border-radius:8px}
+.fix .bar{display:flex;justify-content:space-between;align-items:center;padding:8px 8px 8px 16px;border-bottom:1px solid var(--line);font-weight:600;font-size:15px}
+.fix pre{margin:0;padding:16px;white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.65}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-top:28px}.two .card{padding:26px}.two ul{margin:10px 0 0;padding-left:20px}
+.gate{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);gap:64px;align-items:start;padding-block:64px 96px}
+.gate h1{font-size:clamp(34px,4.4vw,48px)}.gate .lead{margin:14px 0 26px;overflow-wrap:anywhere}
+#gate{padding:28px;margin-bottom:14px}#gate label{display:block;font-weight:600;font-size:15px;margin:0 0 6px}
+#gate input{width:100%;min-height:50px;padding:0 14px;border:1px solid var(--edge);border-radius:8px;background:var(--card);color:var(--ink);margin-bottom:18px}
+#gate #pw{margin-bottom:6px}#gate .btn{width:100%;margin:20px 0 14px;white-space:normal}
+.why{background:var(--deep);color:#fff;border-radius:12px;padding:32px}.why ul{padding-left:20px;margin:16px 0 22px}.why li{margin-block:10px}.why p{color:var(--dsoft)}
+section[hidden]{display:none}
+@media(max-width:860px){.gate{grid-template-columns:minmax(0,1fr);gap:32px;padding-block:40px 72px}.hero{grid-template-columns:minmax(0,1fr);gap:48px;padding-block:44px 72px}.ba{gap:36px}}
+@media(max-width:640px){.wrap,.rep{padding-inline:20px}header nav a:not(:last-child){display:none}.ba,.price,.two{grid-template-columns:minmax(0,1fr)}.sec,.band{padding-block:64px}
+.scan{flex-direction:column}.buy .btn{width:100%}.hero .lead{font-size:19px}footer nav{flex-wrap:wrap;gap:4px 22px}.buy{padding:26px}}
+</style></head><body>
+<div class="pre"><div class="wrap"><span>Preview:</span><a href="#home">Home</a><a href="#signup">Sign up</a><a href="#free">Free result</a><a href="#paid">Paid report</a><a href="#clean">Nothing found</a></div></div>
+<header><div class="wrap"><a class="logo" href="#home"><svg viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="8" style="fill:var(--accent)"/><path d="M12 8H8v16h4M20 8h4v16h-4" fill="none" style="stroke:var(--on)" stroke-width="2.6"/><circle cx="16" cy="16" r="3.2" style="fill:var(--on)"/></svg>SecScan</a>
+<nav><a href="#paid">Example report</a><a href="#home" data-to="pricing">Pricing</a><a href="#signup" data-in>Sign in</a></nav></div></header>
+<main>
+<section id="p-home">
+<div class="wrap hero"><div>
+<h1>Is your <span style="white-space:nowrap">AI-built</span> app leaking secrets?</h1>
+<p class="lead">Paste your link. We check your site's public code for exposed keys and tell you, in plain English, what to fix.</p>
+<form class="scan"><input id="link" aria-label="Your website link" placeholder="your-app.com" autocomplete="off"><button class="btn">Check my site</button></form>
+<p class="under small soft">Free with an account. Takes about 15 seconds. Full report $29, one time, only if we find something. <a href="#paid">See an example report</a></p>
+</div>
+<div class="card shot"><div class="top"><p class="small soft">Example report, not a real site</p><h3 style="font-size:24px;margin-top:2px">3 problems found</h3></div>
+<div class="body"><span class="tag">Critical</span><h3 style="margin:12px 0 6px">Your database's master key is public</h3><p class="soft small">Anyone who opens your site can copy it, then read, change or delete all your data.</p><div class="where small"><span class="soft">Found in</span> <code>/assets/index.js</code></div><p class="small" style="margin-top:16px"><b>Fix:</b> replace the key, then move it to your server. The report includes a prompt to paste into your AI tool.</p></div></div>
+</div>
+<div class="band"><div class="wrap"><h2>One exposed key can hand over your whole app</h2><div class="ba">
+<div><h3>Before</h3><p class="soft">The key sits in code every visitor downloads. Anyone can copy it and use your account.</p><pre>// in the visitor's browser
+const key = "sk-•••••••••••••"
+callOpenAI(key, message)</pre></div>
+<div><h3>After</h3><p class="soft">The key lives on your server, and the old one no longer works.</p><pre>// in the visitor's browser
+fetch("/api/chat", { body: message })
+// the key never leaves your server</pre></div></div></div></div>
+<div class="wrap sec" id="pricing"><h2>Check for free. Pay only for the fixes.</h2><div class="price">
+<div class="card"><h3>Free check</h3><strong>$0</strong><ul><li>Looks for exposed keys in your public code</li><li>How many problems, and how serious</li><li>Your results saved to your account</li></ul></div>
+<div class="card"><h3>Full report</h3><strong>$29</strong><ul><li>What each problem is and where it is</li><li>A fix prompt to paste into your AI tool</li><li>One payment, not a subscription</li></ul></div></div></div>
+</section>
+<section id="p-signup" hidden><div class="wrap gate"><div>
+<h1 id="g-title">Create your free account</h1><p class="soft lead" id="g-lead"></p>
+<form id="gate" class="card">
+<label for="email">Email</label><input id="email" type="email" required autocomplete="off" placeholder="you@example.com">
+<label for="pw">Password</label><input id="pw" type="password" required minlength="8" autocomplete="off" aria-describedby="pw-h"><p class="small soft" id="pw-h">At least 8 characters</p>
+<button class="btn" id="g-go">Create account and check my site</button>
+<p class="small soft" id="g-alt"></p></form>
+<p class="small soft">Preview only: nothing you type here is saved or sent.</p></div>
+<div class="why"><h3>What you get for free</h3><ul><li>A check of your site's public code for exposed keys</li><li>How many problems we found, and how serious they are</li><li>Your results saved, so you can come back to them</li></ul><p class="small">You only pay if we find something and you want the full report, $29, one time.</p></div></div></section>
+<section id="p-free" hidden><div class="rep"><p class="soft">your-app.com</p><h1>3 problems found</h1><p class="soft">Two are critical, so fix those today.</p>
+<div class="sum"><span><b style="color:var(--critical)">2</b>critical</span><span><b>0</b>high</span><span><b style="color:var(--medium)">1</b>medium</span><span><b>0</b>low</span></div>
+<div id="locks"></div>
+<div class="buy"><h2>See what they are and how to fix them</h2><p>The exact problem, where it is, and a fix prompt for each one. You'll need to show this site is yours, usually by pasting one prompt into your AI tool.</p><a class="btn" href="#paid">Unlock the full report, $29</a></div></div></section>
+<section id="p-paid" hidden><div class="rep"><p class="soft">Example report, not a real site</p><h1>3 problems found</h1><p class="soft">Start at the top. The first two need fixing today.</p>
+<div class="sum"><span><b style="color:var(--critical)">2</b>critical</span><span><b>0</b>high</span><span><b style="color:var(--medium)">1</b>medium</span><span><b>0</b>low</span></div>
+<div id="finds"></div></div></section>
+<section id="p-clean" hidden><div class="rep"><p class="soft">your-app.com</p><h1>No exposed keys found</h1><p class="soft">We read your home page and 13 scripts on December 23, 2026.</p>
+<div class="two"><div class="card"><h3>What we checked</h3><ul><li>Your public pages</li><li>The scripts your visitors download</li></ul></div><div class="card"><h3>What we didn't check</h3><ul><li>Your database rules</li><li>Your API routes</li><li>Your login</li></ul></div></div>
+<p style="margin-top:28px">New code can add new leaks, so check again after big changes.</p><a class="btn" style="margin-top:20px" href="#home">Check another site</a></div></section>
+</main>
+<footer><div class="wrap"><p class="small soft">The free scan only reads what any visitor's browser can see. We never store the secrets we find.</p><nav><a href="#home">Contact</a><a href="#home">Privacy</a><a href="#home">Terms</a></nav></div></footer>
+<script>{
+const $=s=>document.querySelector(s),F=[
+["critical","Your database's master key is public","Supabase service_role key","Anyone who opens your site can copy this key, then read, change or delete all your data.","/assets/index.js","Our Supabase service_role key is in browser code.\n1. Tell me how to replace the key in Supabase, so the old one stops working.\n2. Move every query that uses it into server code that checks who the user is.\n3. In the browser, use only the publishable key, with Row Level Security on.\n4. Rebuild, then check that neither key is in the browser files."],
+["critical","Anyone can run up your OpenAI bill","OpenAI secret key","This key is in code every visitor downloads. Anyone can use it, and you pay for it.","/assets/chat.js","Our OpenAI key is in browser code.\n1. Tell me how to replace the key in the OpenAI dashboard.\n2. Move the OpenAI call into a server route.\n3. Have the browser call that route instead.\n4. Rebuild, then check that neither key is in the browser files."],
+["medium","This might be a secret","Random-looking value","It could be a private key or a harmless public ID, so check it before you change anything.","/assets/vendor.js","A random-looking value is in our browser code.\n1. Find it and tell me what it's for.\n2. If it's meant to be public, leave it alone.\n3. If it's secret, tell me which service it's from so I can replace it, then move it to the server."]];
+const cap=s=>s[0].toUpperCase()+s.slice(1),tag=s=>`<span class="tag ${s}">${cap(s)}</span>`;
+$("#locks").innerHTML=F.map(f=>`<div class="card lock">${tag(f[0])}<div><b>Exposed secret</b><br><span class="small soft">Details are in the full report</span></div><svg viewBox="0 0 20 20" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.7"><rect x="4" y="9" width="12" height="8" rx="2"/><path d="M7 9V6a3 3 0 0 1 6 0v3"/></svg></div>`).join("");
+$("#finds").innerHTML=F.map((f,i)=>`<article class="card find">${tag(f[0])}<h3>${f[1]}</h3><p>${f[3]}</p><div class="where small"><span class="soft">${f[2]}, found in</span> <code>${f[4]}</code></div><div class="fix"><div class="bar">Paste this into your AI tool<button class="btn line" data-i="${i}">Copy</button></div><pre>${f[5]}</pre></div></article>`).join("");
+$("#finds").onclick=async e=>{const b=e.target.closest("button");if(!b)return;try{await navigator.clipboard.writeText(F[b.dataset.i][5]);b.textContent="Copied"}catch{b.textContent="Select it to copy"}setTimeout(()=>b.textContent="Copy",1800)};
+let site="",login=false;
+const gate=()=>{$("#g-title").textContent=login?"Sign in":"Create your free account";
+$("#g-lead").textContent=site?`Then we'll check ${site} right away.`:login?"See your saved results.":"It takes a minute, then you can check your site.";
+$("#g-go").textContent=login?(site?"Sign in and check my site":"Sign in"):site?"Create account and check my site":"Create account";
+$("#g-alt").innerHTML=login?'New here? <a href="#signup" data-up>Create an account</a>':'Already have an account? <a href="#signup" data-in>Sign in</a>'};
+$(".scan").onsubmit=e=>{e.preventDefault();site=$("#link").value.trim().replace(/^https?:\/\//,"");if(!site){$("#link").focus();return}login=false;gate();location.hash="signup"};
+$("#gate").onsubmit=e=>{e.preventDefault();$("#pw").value="";location.hash=site?"free":"home"};
+document.addEventListener("click",e=>{const a=e.target.closest("[data-in],[data-up]");if(a){login=a.hasAttribute("data-in");gate()}});
+gate();
+const show=()=>{const v=["home","signup","free","paid","clean"].includes(location.hash.slice(1))?location.hash.slice(1):"home";for(const s of document.querySelectorAll("main>section"))s.hidden=s.id!=="p-"+v;for(const a of document.querySelectorAll(".pre a"))a.hash==="#"+v?a.setAttribute("aria-current","page"):a.removeAttribute("aria-current");scrollTo(0,0)};
+addEventListener("hashchange",show);show();
+$("[data-to]").onclick=e=>{e.preventDefault();location.hash="home";setTimeout(()=>$("#pricing").scrollIntoView(),60)};
+}</script></body></html>
