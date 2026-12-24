@@ -94,7 +94,7 @@ const EXPECTED: Record<
     severity: "critical",
     id: "exposed_secret:pem:1",
     subject: "private key",
-    title: "private key exposed in client bundle",
+    title: "Private key exposed in client bundle",
   },
   supabase_table_readable: {
     category: "database_exposure",

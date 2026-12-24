@@ -38,7 +38,7 @@ function leakedKey(options: {
   return {
     severity,
     slug,
-    title: () => `${name} exposed in client bundle`,
+    title: () => `${name[0].toUpperCase()}${name.slice(1)} exposed in client bundle`,
     problem: (f) =>
       `A string that looks like ${/^[aeio]/i.test(name) ? "an" : "a"} ${name} (reported as ${quote(f.subject)}) is in JavaScript that every visitor downloads. ${risk}`,
     steps: () => [

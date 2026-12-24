@@ -8,6 +8,7 @@
   },
   "scripts": {
     "dev": "tsx src/cli.ts",
+    "practice": "tsx src/practice/cli.ts",
     "build": "tsc -p .",
     "test": "tsx --test \"src/**/*.test.ts\""
   },
