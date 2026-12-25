@@ -4,7 +4,12 @@ import { useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { getSupabaseBrowser } from "../lib/supabaseBrowser";
-import { inputStyle } from "../lib/theme";
+import { color, marketingWidth, inputStyle, radius } from "../lib/theme";
+
+function normalizeUrl(raw: string): string {
+  const trimmed = raw.trim();
+  return /^https?:\/\//i.test(trimmed) ? trimmed : `https://${trimmed}`;
+}
 
 export default function Home() {
   const router = useRouter();
@@ -29,7 +34,7 @@ export default function Home() {
           "Content-Type": "application/json",
           ...(session ? { Authorization: `Bearer ${session.access_token}` } : {}),
         },
-        body: JSON.stringify({ url }),
+        body: JSON.stringify({ url: normalizeUrl(url) }),
       });
       const data = await res.json();
 
@@ -46,99 +51,353 @@ export default function Home() {
   }
 
   return (
-    <main style={{ maxWidth: 640, margin: "0 auto", padding: "64px 24px 48px" }}>
-      <p style={{ textAlign: "right", marginTop: -32 }}>
-        <Link href="/account" style={{ color: "#8ab4f8" }}>
-          Account
-        </Link>
-      </p>
-      <h1>Is your AI-built app leaking secrets?</h1>
-      <p style={{ opacity: 0.8 }}>
-        Paste your URL. We'll check your site's public code for exposed API keys and other
-        secrets in about 15 seconds. Free, no signup.
-      </p>
-      <form onSubmit={handleSubmit}>
-        <input
-          type="url"
-          required
-          placeholder="https://your-app.com"
-          value={url}
-          onChange={(e) => setUrl(e.target.value)}
-          style={inputStyle}
-        />
-        <button
-          type="submit"
-          disabled={loading}
-          className="btn-primary"
-          style={{
-            marginTop: 12,
-            padding: "12px 24px",
-            fontSize: 16,
-            background: "#4c7cf2",
-            color: "white",
-            border: "none",
-            borderRadius: 8,
-            cursor: loading ? "default" : "pointer",
-            display: "inline-flex",
-            alignItems: "center",
-            gap: 10,
-          }}
-        >
-          {loading && (
-            <span
-              aria-hidden
-              style={{
-                width: 14,
-                height: 14,
-                borderRadius: "50%",
-                border: "2px solid rgba(255,255,255,0.4)",
-                borderTopColor: "#fff",
-                animation: "secscan-spin 0.7s linear infinite",
-              }}
-            />
-          )}
-          {loading ? "Scanning your site…" : "Scan my site"}
-        </button>
-      </form>
-      {error && (
-        <p role="alert" style={{ color: "#ff4d4f" }}>
-          {error}
-        </p>
-      )}
-
+    <main>
       <div
         style={{
-          marginTop: 56,
-          paddingTop: 32,
-          borderTop: "1px solid #1c1f28",
+          maxWidth: marketingWidth,
+          margin: "0 auto",
+          padding: "24px 24px 0",
+          display: "grid",
+          gridTemplateColumns: "minmax(0,1.08fr) minmax(0,1fr)",
+          gap: 64,
+          alignItems: "center",
         }}
+        className="hero"
       >
-        <h2 style={{ fontSize: 15, textTransform: "uppercase", letterSpacing: "0.04em", opacity: 0.6 }}>
-          What we check
+        <div>
+          <h1
+            style={{
+              fontSize: "clamp(38px,5.6vw,60px)",
+              lineHeight: 1.05,
+              letterSpacing: "-0.035em",
+              fontWeight: 650,
+            }}
+          >
+            Is your AI-built app leaking secrets?
+          </h1>
+          <p
+            style={{
+              fontSize: 20,
+              color: color.soft,
+              margin: "22px 0 30px",
+              maxWidth: "33em",
+              lineHeight: 1.5,
+            }}
+          >
+            Paste your URL. We check your site&apos;s public code for exposed API keys and other
+            secrets in about 15 seconds.
+          </p>
+          <form
+            onSubmit={handleSubmit}
+            style={{
+              display: "flex",
+              gap: 6,
+              background: color.bg,
+              border: `1px solid ${color.edge}`,
+              borderRadius: radius.lg,
+              padding: 6,
+            }}
+            className="scan-form"
+          >
+            <input
+              type="text"
+              required
+              placeholder="your-app.com"
+              aria-label="Your website link"
+              value={url}
+              onChange={(e) => setUrl(e.target.value)}
+              style={{ ...inputStyle, border: "none" }}
+            />
+            <button
+              type="submit"
+              disabled={loading}
+              className="btn-primary"
+              style={{
+                minHeight: 52,
+                padding: "0 24px",
+                fontSize: 16,
+                fontWeight: 600,
+                background: color.ink,
+                color: color.bg,
+                border: "none",
+                borderRadius: radius.sm,
+                cursor: loading ? "default" : "pointer",
+                display: "inline-flex",
+                alignItems: "center",
+                gap: 10,
+                whiteSpace: "nowrap",
+              }}
+            >
+              {loading && (
+                <span
+                  aria-hidden
+                  style={{
+                    width: 14,
+                    height: 14,
+                    borderRadius: "50%",
+                    border: "2px solid rgba(255,255,255,0.4)",
+                    borderTopColor: "#fff",
+                    animation: "secscan-spin 0.7s linear infinite",
+                  }}
+                />
+              )}
+              {loading ? "Scanning…" : "Check my site"}
+            </button>
+          </form>
+          <p style={{ marginTop: 14, fontSize: 15, color: color.soft }}>
+            Free, no signup. Full report $29, one time, only if we find something.{" "}
+            <Link href="/example">See an example report</Link>
+          </p>
+          {error && (
+            <p role="alert" style={{ color: "#B42318", marginTop: 12 }}>
+              {error}
+            </p>
+          )}
+
+          <ul
+            style={{
+              marginTop: 32,
+              paddingLeft: 20,
+              color: color.soft,
+              fontSize: 15,
+              lineHeight: 1.8,
+            }}
+          >
+            <li>We never log in to your site or try your passwords.</li>
+            <li>We never store the key itself — only that it&apos;s exposed.</li>
+            <li>We never show you, or anyone else, the full key.</li>
+          </ul>
+        </div>
+
+        <Link
+          href="/example"
+          style={{
+            textDecoration: "none",
+            color: "inherit",
+            border: `1px solid ${color.line}`,
+            borderRadius: radius.lg,
+            boxShadow: "0 24px 60px -24px rgba(28,25,23,0.22)",
+            display: "block",
+          }}
+          className="scan-card"
+        >
+          <div style={{ padding: "22px 24px", borderBottom: `1px solid ${color.line}` }}>
+            <p style={{ fontSize: 15, color: color.soft }}>Example report, not a real site</p>
+            <h3 style={{ fontSize: 24, marginTop: 2 }}>3 problems found</h3>
+          </div>
+          <div style={{ padding: "22px 24px" }}>
+            <span
+              style={{
+                display: "inline-block",
+                fontSize: 14,
+                fontWeight: 600,
+                padding: "3px 10px",
+                borderRadius: radius.sm,
+                color: "#fff",
+                background: "#B42318",
+              }}
+            >
+              Critical
+            </span>
+            <h3 style={{ margin: "12px 0 6px" }}>Your database&apos;s master key is public</h3>
+            <p style={{ color: color.soft, fontSize: 15 }}>
+              Anyone who opens your site can copy it, then read, change or delete all your data.
+            </p>
+            <p style={{ marginTop: 16, fontSize: 15 }}>
+              <b>Fix:</b> replace the key, then move it to your server. The report includes a
+              prompt to paste into your AI tool.
+            </p>
+          </div>
+        </Link>
+      </div>
+
+      <div style={{ background: color.ink, color: "#fff", padding: "88px 0", marginTop: 72 }}>
+        <div style={{ maxWidth: marketingWidth, margin: "0 auto", padding: "0 24px" }}>
+          <h2
+            style={{
+              fontSize: "clamp(28px,3.4vw,40px)",
+              lineHeight: 1.12,
+              letterSpacing: "-0.025em",
+              fontWeight: 650,
+            }}
+          >
+            One exposed key can hand over your whole app
+          </h2>
+          <div
+            style={{
+              display: "grid",
+              gridTemplateColumns: "1fr 1fr",
+              gap: 56,
+              marginTop: 44,
+            }}
+            className="before-after"
+          >
+            <div>
+              <h3 style={{ fontSize: 19, fontWeight: 600 }}>Before — example</h3>
+              <p style={{ color: "#CFCFCF", fontSize: 18, marginTop: 10 }}>
+                The key sits in code every visitor downloads. Anyone can copy it and use your
+                account.
+              </p>
+              <pre
+                style={{
+                  background: "#262626",
+                  padding: 18,
+                  borderRadius: radius.sm,
+                  marginTop: 18,
+                  lineHeight: 1.6,
+                  fontSize: 14.5,
+                  whiteSpace: "pre-wrap",
+                }}
+              >{`// in the visitor's browser
+const key = "sk-•••••••••••••"
+callOpenAI(key, message)`}</pre>
+            </div>
+            <div>
+              <h3 style={{ fontSize: 19, fontWeight: 600 }}>After — example</h3>
+              <p style={{ color: "#CFCFCF", fontSize: 18, marginTop: 10 }}>
+                The key lives on your server, and the old one no longer works.
+              </p>
+              <pre
+                style={{
+                  background: "#262626",
+                  padding: 18,
+                  borderRadius: radius.sm,
+                  marginTop: 18,
+                  lineHeight: 1.6,
+                  fontSize: 14.5,
+                  whiteSpace: "pre-wrap",
+                }}
+              >{`// in the visitor's browser
+fetch("/api/chat", { body: message })
+// the key never leaves your server`}</pre>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div
+        id="pricing"
+        style={{ maxWidth: marketingWidth, margin: "0 auto", padding: "96px 24px" }}
+      >
+        <h2
+          style={{
+            fontSize: "clamp(28px,3.4vw,40px)",
+            lineHeight: 1.12,
+            letterSpacing: "-0.025em",
+            fontWeight: 650,
+          }}
+        >
+          Check for free. Pay only for the fixes.
         </h2>
-        <ul style={{ opacity: 0.85, lineHeight: 1.8, paddingLeft: 20 }}>
-          <li>API keys and secrets exposed in client-side code</li>
-        </ul>
-        {/* Only the active scan checks these. Move them up once customers can run one here. */}
-        <p style={{ opacity: 0.6, fontSize: 14, marginBottom: 0 }}>
-          Coming soon, for sites you prove you own:
-        </p>
-        <ul style={{ opacity: 0.6, fontSize: 14, lineHeight: 1.8, paddingLeft: 20, marginTop: 4 }}>
-          <li>Database tables anyone can read</li>
-          <li>API routes that return data without a login</li>
-          <li>Login routes with no limit on attempts</li>
-        </ul>
-        <p style={{ opacity: 0.6, fontSize: 14 }}>
-          The free scan only reads your site's public pages, the same way a visitor's browser
-          would. If it finds something, the full report with exact fixes is $29.
-        </p>
+        <div
+          style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 24, marginTop: 40 }}
+          className="price-grid"
+        >
+          <div
+            style={{
+              padding: 32,
+              border: `1px solid ${color.line}`,
+              borderRadius: radius.lg,
+            }}
+          >
+            <h3 style={{ fontSize: 19, fontWeight: 600 }}>Free check</h3>
+            <strong
+              style={{
+                display: "block",
+                fontSize: 44,
+                letterSpacing: "-0.03em",
+                lineHeight: 1,
+                margin: "14px 0 18px",
+              }}
+            >
+              $0
+            </strong>
+            <ul style={{ paddingLeft: 20, lineHeight: 1.9 }}>
+              <li>Looks for exposed keys in your public code</li>
+              <li>How many problems, and how serious</li>
+              <li>Results saved to your account, if you sign in</li>
+            </ul>
+          </div>
+          <div
+            style={{
+              padding: 32,
+              border: `1px solid ${color.line}`,
+              borderRadius: radius.lg,
+            }}
+          >
+            <h3 style={{ fontSize: 19, fontWeight: 600 }}>Full report</h3>
+            <strong
+              style={{
+                display: "block",
+                fontSize: 44,
+                letterSpacing: "-0.03em",
+                lineHeight: 1,
+                margin: "14px 0 18px",
+              }}
+            >
+              $29
+            </strong>
+            <ul style={{ paddingLeft: 20, lineHeight: 1.9 }}>
+              <li>What each problem is and where it is</li>
+              <li>A fix prompt to paste into your AI tool</li>
+              <li>One payment, not a subscription</li>
+            </ul>
+          </div>
+        </div>
+      </div>
+
+      <div style={{ maxWidth: marketingWidth, margin: "0 auto", padding: "0 24px 96px" }}>
+        <h2
+          style={{
+            fontSize: "clamp(28px,3.4vw,40px)",
+            lineHeight: 1.12,
+            letterSpacing: "-0.025em",
+            fontWeight: 650,
+          }}
+        >
+          Questions
+        </h2>
+        <div style={{ marginTop: 32, display: "grid", gap: 28, maxWidth: 720 }}>
+          {FAQ.map(({ q, a }) => (
+            <div key={q}>
+              <h3 style={{ fontSize: 19, fontWeight: 600 }}>{q}</h3>
+              <p style={{ color: color.soft, fontSize: 17, marginTop: 8, lineHeight: 1.6 }}>{a}</p>
+            </div>
+          ))}
+        </div>
       </div>
 
       <style>{`
-        @keyframes secscan-spin {
-          to { transform: rotate(360deg); }
+        @keyframes secscan-spin { to { transform: rotate(360deg); } }
+        @media (max-width: 860px) {
+          .hero { grid-template-columns: minmax(0,1fr) !important; gap: 40px !important; }
+          .before-after { gap: 32px !important; }
+        }
+        @media (max-width: 640px) {
+          .price-grid { grid-template-columns: minmax(0,1fr) !important; }
+          .before-after { grid-template-columns: minmax(0,1fr) !important; }
+          .scan-form { flex-direction: column; }
         }
       `}</style>
     </main>
   );
 }
+
+const FAQ = [
+  {
+    q: "Is it safe for my site?",
+    a: "Yes. The free check only reads what any visitor's browser could already see — your public pages and the scripts they load. It never logs in, and it never tries to break anything.",
+  },
+  {
+    q: "What does the free check miss?",
+    a: "Today it only looks for exposed API keys and secrets in your site's public code. It doesn't check your database rules, your API routes, or your login — those are on the roadmap.",
+  },
+  {
+    q: "What if you find nothing?",
+    a: "You'll see \"No exposed keys found\", plus exactly what we checked and when, so you know what the result does and doesn't cover. We never tell you a site is \"secure\" — only what we did and didn't find.",
+  },
+  {
+    q: "An AI tool like Lovable already scans my app — why use this?",
+    a: "Those tools check your code as you write it. SecScan checks what actually shipped — the files a real visitor's browser downloads — which can differ from what you meant to publish.",
+  },
+];

@@ -4,7 +4,16 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 import type { Session } from "@supabase/supabase-js";
 import { getSupabaseBrowser } from "../../lib/supabaseBrowser";
-import { severityColor, inputStyle, labelStyle, buttonStyle, linkButtonStyle } from "../../lib/theme";
+import {
+  severityColor,
+  inputStyle,
+  labelStyle,
+  buttonStyle,
+  linkButtonStyle,
+  color,
+  contentWidth,
+  radius,
+} from "../../lib/theme";
 
 interface ScanSummary {
   id: string;
@@ -35,7 +44,7 @@ export default function AccountPage() {
   if (!supabase) {
     return (
       <Page>
-        <p>Supabase isn't configured yet — set NEXT_PUBLIC_SUPABASE_URL and NEXT_PUBLIC_SUPABASE_ANON_KEY.</p>
+        <p style={{ color: color.soft, fontSize: 17 }}>Accounts aren&apos;t available right now.</p>
       </Page>
     );
   }
@@ -43,7 +52,7 @@ export default function AccountPage() {
   if (!checkedSession) {
     return (
       <Page>
-        <p style={{ opacity: 0.6 }}>Loading…</p>
+        <p style={{ color: color.soft }}>Loading…</p>
       </Page>
     );
   }
@@ -53,14 +62,12 @@ export default function AccountPage() {
 
 function Page({ children }: { children: React.ReactNode }) {
   return (
-    <main style={{ maxWidth: 640, margin: "60px auto", fontFamily: "sans-serif" }}>
-      <p style={{ marginBottom: 24 }}>
-        <Link href="/" style={{ color: "#8ab4f8" }}>
-          ← back
-        </Link>
+    <main style={{ maxWidth: contentWidth, margin: "0 auto", padding: "56px 24px 96px" }}>
+      <p style={{ marginBottom: 24, fontSize: 16 }}>
+        <Link href="/">← back</Link>
       </p>
-      <h1>Account</h1>
-      {children}
+      <h1 style={{ fontSize: 36, letterSpacing: "-0.02em" }}>Account</h1>
+      <div style={{ marginTop: 24 }}>{children}</div>
     </main>
   );
 }
@@ -93,10 +100,10 @@ function AuthForm() {
 
   return (
     <div>
-      <p style={{ opacity: 0.8 }}>
+      <p style={{ color: color.soft, fontSize: 17 }}>
         {mode === "sign-in" ? "Sign in to see your scan history." : "Create an account to save your scans."}
       </p>
-      <form onSubmit={handleSubmit}>
+      <form onSubmit={handleSubmit} style={{ marginTop: 16 }}>
         <label htmlFor="account-email" style={labelStyle}>
           Email
         </label>
@@ -109,7 +116,7 @@ function AuthForm() {
           onChange={(e) => setEmail(e.target.value)}
           style={inputStyle}
         />
-        <label htmlFor="account-password" style={{ ...labelStyle, marginTop: 12 }}>
+        <label htmlFor="account-password" style={{ ...labelStyle, marginTop: 16 }}>
           Password
         </label>
         <input
@@ -133,7 +140,7 @@ function AuthForm() {
       >
         {mode === "sign-in" ? "Need an account? Sign up" : "Already have an account? Sign in"}
       </button>
-      {status && <p style={{ marginTop: 12 }}>{status}</p>}
+      {status && <p style={{ marginTop: 12, color: color.soft }}>{status}</p>}
     </div>
   );
 }
@@ -156,7 +163,7 @@ function ScanHistory({ session }: { session: Session }) {
 
   return (
     <div>
-      <p style={{ opacity: 0.8 }}>
+      <p style={{ color: color.soft, fontSize: 17 }}>
         Signed in as {session.user.email}.{" "}
         <button
           onClick={() => supabase.auth.signOut()}
@@ -167,46 +174,48 @@ function ScanHistory({ session }: { session: Session }) {
         </button>
       </p>
 
-      <h2>Scan history</h2>
-      {error && <p style={{ color: "#ff4d4f" }}>{error}</p>}
-      {scans === null && !error && <p style={{ opacity: 0.6 }}>Loading…</p>}
+      <h2 style={{ fontSize: 22, marginTop: 32 }}>Scan history</h2>
+      {error && <p style={{ color: severityColor.critical }}>{error}</p>}
+      {scans === null && !error && <p style={{ color: color.soft }}>Loading…</p>}
       {scans?.length === 0 && (
-        <p style={{ opacity: 0.6 }}>
+        <p style={{ color: color.soft }}>
           No scans yet — <Link href="/">scan a site</Link> while signed in to save it here.
         </p>
       )}
-      {scans?.map((scan) => (
-        <Link
-          key={scan.id}
-          href={`/scan/${scan.id}`}
-          className="scan-card"
-          style={{
-            display: "block",
-            padding: 16,
-            border: "1px solid #2a2d35",
-            borderRadius: 8,
-            marginBottom: 12,
-            color: "inherit",
-            textDecoration: "none",
-          }}
-        >
-          <div style={{ wordBreak: "break-all" }}>{scan.url}</div>
-          <div style={{ opacity: 0.7, fontSize: 14, marginTop: 4 }}>
-            {new Date(scan.createdAt).toLocaleString()} · {scan.totalFindings} issue
-            {scan.totalFindings === 1 ? "" : "s"}
-            {scan.highestSeverity && (
-              <>
-                {" "}
-                ·{" "}
-                <span style={{ color: severityColor[scan.highestSeverity] }}>
-                  {scan.highestSeverity}
-                </span>
-              </>
-            )}
-            {!scan.unlocked && " · locked"}
-          </div>
-        </Link>
-      ))}
+      <div style={{ marginTop: 16 }}>
+        {scans?.map((scan) => (
+          <Link
+            key={scan.id}
+            href={`/scan/${scan.id}`}
+            className="scan-card"
+            style={{
+              display: "block",
+              padding: 16,
+              border: `1px solid ${color.line}`,
+              borderRadius: radius.lg,
+              marginBottom: 12,
+              color: "inherit",
+              textDecoration: "none",
+            }}
+          >
+            <div style={{ wordBreak: "break-all" }}>{scan.url}</div>
+            <div style={{ color: color.soft, fontSize: 14, marginTop: 4 }}>
+              {new Date(scan.createdAt).toLocaleString()} · {scan.totalFindings} issue
+              {scan.totalFindings === 1 ? "" : "s"}
+              {scan.highestSeverity && (
+                <>
+                  {" "}
+                  ·{" "}
+                  <span style={{ color: severityColor[scan.highestSeverity] }}>
+                    {scan.highestSeverity}
+                  </span>
+                </>
+              )}
+              {!scan.unlocked && " · locked"}
+            </div>
+          </Link>
+        ))}
+      </div>
     </div>
   );
 }

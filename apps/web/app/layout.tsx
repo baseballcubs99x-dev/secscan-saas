@@ -1,90 +1,137 @@
 import type { ReactNode } from "react";
 import Link from "next/link";
+import { LogoLockup } from "../components/Logo";
+import { color, fontStack, marketingWidth } from "../lib/theme";
 
 export const metadata = {
   title: "SecScan — find what your AI-built app is leaking",
   description: "Paste a URL, get a severity-ranked security report in 15 seconds.",
 };
 
-const fontStack =
-  'ui-sans-serif, -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif';
-
 export default function RootLayout({ children }: { children: ReactNode }) {
   return (
     <html lang="en">
+      <head>
+        <link rel="preconnect" href="https://fonts.googleapis.com" />
+        <link rel="preconnect" href="https://fonts.gstatic.com" crossOrigin="" />
+        <link
+          rel="stylesheet"
+          href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700&family=Geist+Mono:wght@400;500;600&display=swap"
+        />
+      </head>
       <body
         style={{
           margin: 0,
-          background: "#0b0d12",
-          color: "#e8eaed",
+          background: color.bg,
+          color: color.ink,
           fontFamily: fontStack,
           minHeight: "100vh",
           display: "flex",
           flexDirection: "column",
         }}
       >
-        <header
-          style={{
-            padding: "20px 24px",
-            borderBottom: "1px solid #1c1f28",
-          }}
-        >
-          <Link
-            href="/"
+        <header style={{ borderBottom: `1px solid ${color.line}` }}>
+          <div
             style={{
-              color: "#e8eaed",
-              textDecoration: "none",
-              fontWeight: 700,
-              fontSize: 18,
-              letterSpacing: "-0.01em",
+              maxWidth: marketingWidth,
+              margin: "0 auto",
+              padding: "0 24px",
+              display: "flex",
+              alignItems: "center",
+              gap: 28,
+              height: 76,
             }}
           >
-            🔒 SecScan
-          </Link>
+            <Link href="/" style={{ textDecoration: "none", marginRight: "auto" }}>
+              <LogoLockup />
+            </Link>
+            <nav style={{ display: "flex", gap: 26 }}>
+              <Link href="/example" className="nav-link">
+                Example report
+              </Link>
+              <Link href="/#pricing" className="nav-link">
+                Pricing
+              </Link>
+              <Link href="/account" className="nav-link">
+                Sign in
+              </Link>
+            </nav>
+          </div>
         </header>
         <div style={{ flex: 1 }}>{children}</div>
-        <footer
-          style={{
-            padding: "24px",
-            borderTop: "1px solid #1c1f28",
-            textAlign: "center",
-            fontSize: 13,
-            opacity: 0.6,
-          }}
-        >
-          The free scan only reads what any visitor's browser can see. We never store the secrets
-          we find.
+        <footer style={{ borderTop: `1px solid ${color.line}`, padding: "36px 24px" }}>
+          <div
+            style={{
+              maxWidth: marketingWidth,
+              margin: "0 auto",
+              display: "flex",
+              flexWrap: "wrap",
+              gap: "16px 40px",
+              justifyContent: "space-between",
+            }}
+          >
+            <p style={{ maxWidth: "34em", fontSize: 15, color: color.soft, margin: 0 }}>
+              The free scan only reads what any visitor's browser can see. We never store the
+              secrets we find. Built by a two-person team.
+            </p>
+            <nav style={{ display: "flex", flexWrap: "wrap", gap: "4px 22px" }}>
+              <a href="mailto:hello@secscan.dev" className="nav-link" style={{ fontSize: 15 }}>
+                Contact
+              </a>
+              <Link href="/privacy" className="nav-link" style={{ fontSize: 15 }}>
+                Privacy
+              </Link>
+              <Link href="/terms" className="nav-link" style={{ fontSize: 15 }}>
+                Terms
+              </Link>
+            </nav>
+          </div>
         </footer>
         <style>{`
-          a, .btn-link {
-            transition: color 0.15s ease, opacity 0.15s ease;
-          }
-          a:hover, .btn-link:hover {
-            opacity: 0.8;
-          }
+          * { box-sizing: border-box; }
+          h1, h2, h3, p { margin: 0; }
+          button, input { font-family: inherit; }
+          a { color: #0A0A0A; }
+          .nav-link { color: #0A0A0A; text-decoration: none; font-size: 16px; font-weight: 500; }
+          .nav-link:hover { text-decoration: underline; }
           a:focus-visible, button:focus-visible, input:focus-visible {
-            outline: 2px solid #4c7cf2;
+            outline: 2px solid #0A0A0A;
             outline-offset: 2px;
           }
           .btn-primary {
             transition: background 0.15s ease, transform 0.05s ease;
           }
           .btn-primary:hover:not(:disabled) {
-            background: #628bf5;
+            background: #262626;
           }
           .btn-primary:active:not(:disabled) {
             transform: translateY(1px);
           }
           .btn-primary:disabled {
-            opacity: 0.7;
+            opacity: 0.6;
             cursor: default;
           }
-          .scan-card {
-            transition: border-color 0.15s ease, background 0.15s ease;
+          .btn-invert {
+            transition: background 0.15s ease, transform 0.05s ease;
+          }
+          .btn-invert:hover:not(:disabled) {
+            background: #E8E8E8;
+          }
+          .btn-invert:active:not(:disabled) {
+            transform: translateY(1px);
+          }
+          .btn-invert:disabled {
+            opacity: 0.6;
+            cursor: default;
+          }
+          .scan-card, .finding-card {
+            transition: border-color 0.15s ease;
           }
           .scan-card:hover, .scan-card:focus-visible {
-            border-color: #4c7cf2 !important;
-            background: #11141c;
+            border-color: #0A0A0A !important;
+          }
+          @media (max-width: 640px) {
+            header nav a:not(:last-child) { display: none; }
           }
         `}</style>
       </body>
