@@ -59,13 +59,7 @@ export default function ExamplePage() {
       <SeverityCountRow counts={counts} />
 
       {EXAMPLE_FINDINGS.map((finding, i) => (
-        <FindingCard
-          key={finding.id}
-          finding={finding}
-          index={i}
-          unlocked
-          highlightTitle={i === 0}
-        />
+        <FindingCard key={finding.id} finding={finding} index={i} unlocked />
       ))}
 
       <p style={{ marginTop: 32, fontSize: 17 }}>

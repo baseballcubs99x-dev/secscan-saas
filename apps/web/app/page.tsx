@@ -5,8 +5,7 @@ import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { getSupabaseBrowser } from "../lib/supabaseBrowser";
 import { Accordion } from "../components/Accordion";
-import { BracketFrame } from "../components/Logo";
-import { marketingWidth, monoStack, fontStack } from "../lib/theme";
+import { marketingWidth, monoStack, fontStack, severityColor } from "../lib/theme";
 
 /**
  * Homepage-only palette, per the design brief in
@@ -121,7 +120,7 @@ export default function Home() {
               margin: 0,
             }}
           >
-            Does your site expose secret API keys?
+            Your app&apos;s code is public. Your API keys shouldn&apos;t be.
           </h1>
           <p
             style={{
@@ -213,36 +212,56 @@ export default function Home() {
           </p>
         </div>
 
-        <div
-          style={{
-            border: `1px solid ${brand.line}`,
-            borderRadius: 8,
-            padding: "26px 28px",
-          }}
-        >
-          <p style={{ fontSize: 14, color: brand.soft, margin: 0 }}>
-            Example report · example.com
+        <div>
+          <p
+            style={{
+              fontFamily: monoStack,
+              fontSize: 13,
+              color: brand.soft,
+              margin: 0,
+              letterSpacing: "0.01em",
+            }}
+          >
+            example.com — example report
           </p>
-          <p style={{ fontSize: 21, fontWeight: 700, margin: "8px 0 0" }}>1 potential issue</p>
-          <div style={{ borderTop: `1px solid ${brand.line}`, marginTop: 18, paddingTop: 18 }}>
-            <p style={{ fontSize: 16, fontWeight: 600, margin: 0 }}>
-              <BracketFrame>High severity — Possible secret key in a public script</BracketFrame>
+          <p style={{ fontSize: 22, fontWeight: 700, margin: "10px 0 0" }}>1 potential issue</p>
+
+          <div
+            style={{
+              marginTop: 22,
+              paddingLeft: 16,
+              borderLeft: `3px solid ${severityColor.high}`,
+            }}
+          >
+            <p
+              style={{
+                fontSize: 13,
+                fontWeight: 650,
+                textTransform: "uppercase",
+                letterSpacing: "0.04em",
+                color: severityColor.high,
+                margin: 0,
+              }}
+            >
+              High severity
             </p>
-            <p style={{ marginTop: 14, fontSize: 15, margin: "14px 0 0" }}>
-              <strong>Location</strong> — demo.js
+            <p style={{ fontSize: 18, fontWeight: 600, margin: "6px 0 0" }}>
+              Possible secret key in a public script
+            </p>
+            <p style={{ marginTop: 10, fontFamily: monoStack, fontSize: 14, color: brand.soft }}>
+              demo.js
+            </p>
+            <p style={{ marginTop: 12, fontSize: 15, color: brand.soft }}>
+              Visitors may be able to use a credential intended for your server.
             </p>
             <p style={{ marginTop: 10, fontSize: 15, color: brand.soft }}>
-              <strong style={{ color: brand.ink }}>Why it matters</strong> — Visitors may be able
-              to use a credential intended for your server.
-            </p>
-            <p style={{ marginTop: 10, fontSize: 15, color: brand.soft }}>
-              <strong style={{ color: brand.ink }}>Included in the full report</strong> — A
-              suggested fix and a prompt for your coding assistant.
+              <strong style={{ color: brand.ink }}>Full report adds</strong> — a suggested fix and
+              a prompt for your coding assistant.
             </p>
           </div>
           <Link
             href="/example"
-            style={{ display: "inline-block", marginTop: 18, fontSize: 15, color: brand.link }}
+            style={{ display: "inline-block", marginTop: 20, fontSize: 15, color: brand.link }}
           >
             View example report
           </Link>
@@ -267,22 +286,8 @@ export default function Home() {
             browser. After a fix, that same key lives only on your server — a visitor&apos;s
             browser never sees it.
           </p>
-          <div
-            style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 40, marginTop: 40 }}
-            className="before-after"
-          >
-            <div>
-              <h3 style={{ fontSize: 17, fontWeight: 650, margin: 0 }}>Before</h3>
-              <CodeBlock label="chat.js">{`// runs in the visitor's browser
-const key = "sk-••••••••••••"
-callOpenAI(key, message)`}</CodeBlock>
-            </div>
-            <div>
-              <h3 style={{ fontSize: 17, fontWeight: 650, margin: 0 }}>After</h3>
-              <CodeBlock label="chat.js">{`// runs in the visitor's browser
-fetch("/api/chat", { body: message })
-// the key stays on the server, in api/chat.ts`}</CodeBlock>
-            </div>
+          <div style={{ marginTop: 40, maxWidth: "40em" }}>
+            <DiffBlock label="chat.js" lines={DIFF_LINES} />
           </div>
         </div>
       </div>
@@ -397,13 +402,11 @@ fetch("/api/chat", { body: message })
         }
         @media (max-width: 860px) {
           .hero { grid-template-columns: minmax(0,1fr) !important; gap: 36px !important; }
-          .before-after { gap: 28px !important; }
         }
         @media (max-width: 700px) {
           .faq-grid { grid-template-columns: minmax(0,1fr) !important; gap: 20px !important; }
         }
         @media (max-width: 640px) {
-          .before-after { grid-template-columns: minmax(0,1fr) !important; }
           .scan-form { flex-direction: column; }
         }
       `}</style>
@@ -433,9 +436,25 @@ const tdStyle: CSSProperties = {
   fontSize: 15,
 };
 
-function CodeBlock({ label, children }: { label: string; children: string }) {
+type DiffLine = { type: "del" | "add" | "note"; code: string };
+
+const DIFF_LINES: DiffLine[] = [
+  { type: "del", code: 'const key = "sk-••••••••••••"; callOpenAI(key, message)' },
+  { type: "add", code: 'fetch("/api/chat", { body: message })' },
+  { type: "note", code: "// the key now lives on the server, in api/chat.ts — never sent to the browser" },
+];
+
+const diffLineStyle: Record<DiffLine["type"], CSSProperties> = {
+  del: { background: "#FDECEC", color: "#7A271A" },
+  add: { background: "#E7F6EC", color: "#14532D" },
+  note: { color: "#485361" },
+};
+
+const diffMarker: Record<DiffLine["type"], string> = { del: "−", add: "+", note: " " };
+
+function DiffBlock({ label, lines }: { label: string; lines: DiffLine[] }) {
   return (
-    <div style={{ border: "1px solid #DADFE5", borderRadius: 8, overflow: "hidden", marginTop: 14 }}>
+    <div style={{ border: "1px solid #DADFE5", borderRadius: 8, overflow: "hidden" }}>
       <div
         style={{
           padding: "8px 14px",
@@ -447,18 +466,14 @@ function CodeBlock({ label, children }: { label: string; children: string }) {
       >
         {label}
       </div>
-      <pre
-        style={{
-          margin: 0,
-          padding: 16,
-          fontFamily: monoStack,
-          fontSize: 14,
-          lineHeight: 1.6,
-          whiteSpace: "pre-wrap",
-        }}
-      >
-        {children}
-      </pre>
+      <div style={{ fontFamily: monoStack, fontSize: 14, lineHeight: 1.8, padding: "6px 0" }}>
+        {lines.map((line, i) => (
+          <div key={i} style={{ ...diffLineStyle[line.type], padding: "1px 16px" }}>
+            <span style={{ opacity: 0.55, marginRight: 14 }}>{diffMarker[line.type]}</span>
+            {line.code}
+          </div>
+        ))}
+      </div>
     </div>
   );
 }

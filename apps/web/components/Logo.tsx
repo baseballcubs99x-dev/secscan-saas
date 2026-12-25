@@ -1,5 +1,3 @@
-import type { ReactNode } from "react";
-
 /**
  * The drawn logo mark — two brackets (the public code we read) closing
  * around a dot (the secret inside). Reused at app/icon.tsx for the favicon,
@@ -44,47 +42,6 @@ export function LogoLockup({ size = 28 }: { size?: number }) {
     >
       <LogoMark size={size} />
       SecScan
-    </span>
-  );
-}
-
-function BracketCorner({ side }: { side: "left" | "right" }) {
-  return (
-    <svg
-      width="11"
-      height="30"
-      viewBox="0 0 11 30"
-      fill="none"
-      aria-hidden="true"
-      style={{
-        position: "absolute",
-        top: -3,
-        [side]: -17,
-        transform: side === "right" ? "scaleX(-1)" : undefined,
-      }}
-    >
-      <path
-        d="M8 2H4a2 2 0 0 0-2 2v22a2 2 0 0 0 2 2h4"
-        stroke="#0A0A0A"
-        strokeWidth="2"
-        strokeLinecap="round"
-        fill="none"
-      />
-    </svg>
-  );
-}
-
-/**
- * Frames one line with the same bracket shape as the logo mark — the one
- * place outside the header the brand mark is reused, to call out the
- * highlighted finding rather than decorate it.
- */
-export function BracketFrame({ children }: { children: ReactNode }) {
-  return (
-    <span style={{ position: "relative", display: "inline-block" }}>
-      <BracketCorner side="left" />
-      {children}
-      <BracketCorner side="right" />
     </span>
   );
 }

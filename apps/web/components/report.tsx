@@ -3,7 +3,6 @@
 import { useState } from "react";
 import type { Finding, Severity } from "@secscan/shared/types";
 import { color, severityColor, monoStack, radius } from "../lib/theme";
-import { BracketFrame } from "./Logo";
 
 const SEVERITIES: Severity[] = ["critical", "high", "medium", "low"];
 
@@ -108,13 +107,10 @@ export function FindingCard({
   finding,
   index,
   unlocked,
-  highlightTitle,
 }: {
   finding: Finding;
   index: number;
   unlocked: boolean;
-  /** Frames the title with the logo's bracket mark — only used on /example, to echo the homepage preview. */
-  highlightTitle?: boolean;
 }) {
   if (!unlocked) {
     return (
@@ -156,7 +152,7 @@ export function FindingCard({
     >
       <SeverityTag severity={finding.severity} />
       <h3 style={{ margin: "14px 0 8px", fontSize: 21, letterSpacing: "-0.01em" }}>
-        {highlightTitle ? <BracketFrame>{finding.title}</BracketFrame> : finding.title}
+        {finding.title}
       </h3>
       <p style={{ color: color.soft, fontSize: 16, lineHeight: 1.5 }}>{finding.detail}</p>
       {finding.location && (
