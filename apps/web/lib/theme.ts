@@ -24,9 +24,9 @@ export const severityColor: Record<string, string> = {
 };
 
 export const fontStack =
-  'Geist, ui-sans-serif, -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif';
+  '"IBM Plex Sans", ui-sans-serif, -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif';
 export const monoStack =
-  '"Geist Mono", ui-monospace, "SF Mono", Menlo, Consolas, monospace';
+  '"IBM Plex Mono", ui-monospace, "SF Mono", Menlo, Consolas, monospace';
 
 /** Marketing/hero pages (home) get the wider measure; reading pages share one narrower width. */
 export const marketingWidth = 1160;
