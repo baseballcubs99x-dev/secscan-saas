@@ -94,12 +94,15 @@ function findOpenRedirectPattern(source: string): PatternMatch | undefined {
   }
   if (reads.length === 0) return undefined;
 
+  let first = 0; // Both lists are in page order, so reads too far back for one sink are too far for the rest.
   for (const sinkMatch of source.matchAll(LOCATION_SINK)) {
     const sinkStart = sinkMatch.index;
     const sinkEnd = sinkStart + sinkMatch[0].length;
     const argument = source.slice(sinkEnd, sinkEnd + 120).split(/[;\n)]/)[0] ?? "";
 
-    for (const read of reads) {
+    while (first < reads.length && reads[first].end < sinkStart - MAX_GAP) first++;
+    for (let i = first; i < reads.length && reads[i].index < sinkStart + MAX_GAP; i++) {
+      const read = reads[i];
       const direct = read.index >= sinkEnd && read.index - sinkEnd < 60;
       const byName = Boolean(read.name) && new RegExp(`\\b${escapeRegExp(read.name as string)}\\b`).test(argument);
       if (!direct && !byName) continue;

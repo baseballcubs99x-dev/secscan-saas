@@ -124,3 +124,16 @@ test("de-dupes the same param found again in the same source", async () => {
 test("runs in passive mode and makes no request", async () => {
   await checkOpenRedirect(setup({ bundle: "location.href = params.get('redirect');" }));
 });
+
+test("stays fast on a script with many reads and many sinks, none near each other", async () => {
+  // Comparing every read against every sink used to be quadratic in page
+  // size. These reads and sinks are all far more than MAX_GAP apart, so a
+  // correct answer (no finding) must still come from pruning, not just luck.
+  const bundle =
+    "const x = params.get('redirect'); console.log(x); ".repeat(4000) +
+    "location.href = 'https://example.com'; ".repeat(4000);
+  const start = Date.now();
+  const findings = await checkOpenRedirect(setup({ bundle }));
+  assert.ok(Date.now() - start < 2000, "took too long on a large script with many reads and sinks");
+  assert.deepEqual(findings, []);
+});
