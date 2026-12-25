@@ -69,25 +69,26 @@ export default function Home() {
         <div className="hero-reveal">
           <h1
             style={{
-              fontSize: "clamp(38px,5.6vw,60px)",
-              lineHeight: 1.05,
-              letterSpacing: "-0.035em",
+              fontSize: "clamp(34px,4.6vw,50px)",
+              lineHeight: 1.12,
+              letterSpacing: "-0.03em",
               fontWeight: 650,
             }}
           >
-            Is your AI-built app leaking secrets?
+            Your app&apos;s code is public. Your API keys shouldn&apos;t be.
           </h1>
           <p
             style={{
-              fontSize: 20,
+              fontSize: 19,
               color: color.soft,
-              margin: "22px 0 30px",
+              margin: "20px 0 30px",
               maxWidth: "33em",
-              lineHeight: 1.5,
+              lineHeight: 1.55,
             }}
           >
-            Paste your URL. We check your site&apos;s public code for exposed API keys and other
-            secrets in about 15 seconds.
+            Vibe-coding tools ship your front-end straight to the browser — secrets and all.
+            Paste your URL below and we&apos;ll read that public code the way a stranger could,
+            in about 15 seconds.
           </p>
           <form
             onSubmit={handleSubmit}
@@ -149,95 +150,41 @@ export default function Home() {
             </p>
           )}
 
-          <ul
-            style={{
-              marginTop: 32,
-              listStyle: "none",
-              padding: 0,
-              color: color.soft,
-              fontSize: 15,
-              display: "grid",
-              gap: 10,
-            }}
-          >
-            {[
-              "We never log in to your site or try your passwords.",
-              "We never store the key itself — only that it's exposed.",
-              "We never show you, or anyone else, the full key.",
-            ].map((line) => (
-              <li key={line} style={{ display: "flex", gap: 10, alignItems: "flex-start" }}>
-                <svg
-                  width="16"
-                  height="16"
-                  viewBox="0 0 16 16"
-                  fill="none"
-                  aria-hidden="true"
-                  style={{ flex: "none", marginTop: 3 }}
-                >
-                  <path
-                    d="M3 8.5l3 3 7-7"
-                    stroke={color.ink}
-                    strokeWidth="1.6"
-                    strokeLinecap="round"
-                    strokeLinejoin="round"
-                  />
-                </svg>
-                {line}
-              </li>
-            ))}
-          </ul>
+          <p style={{ marginTop: 32, fontSize: 15, color: color.soft, maxWidth: "36em" }}>
+            We never log in to your site or try your passwords. We never store the key itself,
+            only that it&apos;s exposed, and we never show the full key to you or anyone else.
+          </p>
         </div>
 
-        <div
-          className="hero-reveal hero-reveal-delay"
-          style={{ position: "relative", padding: 14 }}
-        >
-          {/* A scan reticle, not decoration: it frames the one place on the
-              page that shows what a scan actually finds. */}
-          {(["tl", "tr", "bl", "br"] as const).map((corner) => (
-            <span key={corner} aria-hidden className={`reticle reticle-${corner}`} />
-          ))}
-          <Link
-            href="/example"
-            style={{
-              textDecoration: "none",
-              color: "inherit",
-              border: `1px solid ${color.line}`,
-              borderRadius: radius.lg,
-              boxShadow: "0 24px 60px -24px rgba(28,25,23,0.22)",
-              display: "block",
-            }}
-            className="scan-card"
-          >
-          <div style={{ padding: "22px 24px", borderBottom: `1px solid ${color.line}` }}>
-            <p style={{ fontSize: 15, color: color.soft }}>Example report, not a real site</p>
-            <h3 style={{ fontSize: 24, marginTop: 2 }}>3 problems found</h3>
-          </div>
-          <div style={{ padding: "22px 24px" }}>
-            <span
+        <Link href="/example" className="hero-reveal hero-reveal-delay scan-card" style={{ textDecoration: "none", color: "inherit", display: "block" }}>
+          <TerminalWindow label="secscan — yoursite.com">
+            <pre
               style={{
-                display: "inline-block",
-                fontSize: 14,
-                fontWeight: 600,
-                padding: "3px 10px",
-                borderRadius: radius.sm,
-                color: "#fff",
-                background: "#B42318",
+                margin: 0,
+                padding: 18,
+                fontFamily: monoStack,
+                fontSize: 14.5,
+                lineHeight: 1.75,
+                whiteSpace: "pre-wrap",
               }}
             >
-              Critical
-            </span>
-            <h3 style={{ margin: "12px 0 6px" }}>Your database&apos;s master key is public</h3>
-            <p style={{ color: color.soft, fontSize: 15 }}>
-              Anyone who opens your site can copy it, then read, change or delete all your data.
-            </p>
-            <p style={{ marginTop: 16, fontSize: 15 }}>
-              <b>Fix:</b> replace the key, then move it to your server. The report includes a
-              prompt to paste into your AI tool.
-            </p>
-          </div>
-          </Link>
-        </div>
+              <span style={{ color: color.soft }}>$ secscan check yoursite.com</span>
+              {"\n"}reading public pages and scripts...
+              {"\n"}found 1 exposed key
+              {"\n\n"}
+              <span style={{ color: "#B42318", fontWeight: 600 }}>critical</span>{"  "}
+              Supabase service_role key
+              {"\n         "}in <span style={{ color: color.ink }}>/assets/index.js</span>
+              {"\n\n"}
+              <span style={{ color: color.soft }}>
+                $ _<span className="secscan-cursor" aria-hidden>▍</span>
+              </span>
+            </pre>
+          </TerminalWindow>
+          <p style={{ fontSize: 14, color: color.soft, marginTop: 10 }}>
+            Example report, not a real site. Click through to see the full breakdown.
+          </p>
+        </Link>
       </div>
 
       <div style={{ background: color.ink, color: "#fff", padding: "88px 0", marginTop: 72 }}>
@@ -416,17 +363,6 @@ fetch("/api/chat", { body: message })
         @media (prefers-reduced-motion: reduce) {
           .hero-reveal { animation: none; }
         }
-        .reticle {
-          position: absolute;
-          width: 18px;
-          height: 18px;
-          border: 2px solid #0A0A0A;
-          opacity: 0.35;
-        }
-        .reticle-tl { top: 0; left: 0; border-right: none; border-bottom: none; }
-        .reticle-tr { top: 0; right: 0; border-left: none; border-bottom: none; }
-        .reticle-bl { bottom: 0; left: 0; border-right: none; border-top: none; }
-        .reticle-br { bottom: 0; right: 0; border-left: none; border-top: none; }
         @media (max-width: 860px) {
           .hero { grid-template-columns: minmax(0,1fr) !important; gap: 40px !important; }
           .before-after { gap: 32px !important; }
