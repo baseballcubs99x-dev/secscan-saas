@@ -100,6 +100,25 @@ await runVerifiedScan(request); // checks again, then runs the active scan
 - The tag must be in the `<head>` the server sends. A page can hold several
   tags, and a file several codes, one per line.
 
+## Practice site
+
+A made-up bakery site for trying the full scan without touching anyone's real
+site. The leaky version has one of every hole the scanner looks for. The fixed
+version is the same site done right, so anything found there is a false alarm.
+
+```bash
+npm run practice --workspace=apps/scanner             # scan both versions
+npm run practice --workspace=apps/scanner -- --serve  # open them in a browser
+```
+
+- It runs on your computer only. Every key on it is invented when it starts.
+- Each run also proves ownership with the tag, and checks that a full scan is
+  refused without it.
+- `npm test` runs it too. A new `FindingKind` fails the type check until the
+  leaky version has a hole for it (`PLANTED` in `src/practice/practice.ts`).
+- Its hosted database is a stand-in on the same computer, so the real one's
+  encryption and settings aren't tried.
+
 ## Severity
 
 | Finding | Severity |
@@ -143,6 +162,7 @@ there.
 - `src/checks/`: one file per check (`secrets`, `supabase`, `routes`, `rateLimit`,
   `exposedFiles`, `clickjacking`, `cors`)
 - `src/ownership.ts`: proof that a customer controls a site
+- `src/practice/`: the practice site and its answer sheet
 - `src/scoring.ts`: severity, titles, ids and fix prompts
 - `src/command.ts` and `src/cli.ts`: the `secscan` command
 
