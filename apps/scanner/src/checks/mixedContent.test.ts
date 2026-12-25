@@ -3,8 +3,8 @@ import { test } from "node:test";
 import type { HttpResponse, ScanContext } from "../context";
 import { checkMixedContent } from "./mixedContent";
 
-function setup(body: string, url = "https://app.test/") {
-  const page: HttpResponse = { url, status: 200, headers: {}, body, truncated: false, elapsedMs: 1 };
+function setup(body: string, url = "https://app.test/", headers: Record<string, string> = {}) {
+  const page: HttpResponse = { url, status: 200, headers, body, truncated: false, elapsedMs: 1 };
   const ctx: ScanContext = {
     target: new URL(url),
     mode: "passive",
@@ -52,7 +52,7 @@ test("reports an http image as passive mixed content", async () => {
 
 test("reports http video and audio sources as passive mixed content", async () => {
   const findings = await checkMixedContent(
-    setup('<video src="http://cdn.example.com/a.mp4"></video><audio src="http://cdn.example.com/a.mp3"></audio>'),
+    setup('<video src="http://cdn.example.com/a.mp4"></video><audio src="http://sound.example.com/a.mp3"></audio>'),
   );
   assert.equal(findings.length, 2);
   assert.ok(findings.every((f) => f.kind === "mixed_content_passive"));
@@ -99,4 +99,34 @@ test("a page full of unclosed tags stays fast", async () => {
   const findings = await checkMixedContent(setup(body));
   assert.ok(Date.now() - start < 1000, "took too long on a page full of unclosed tags");
   assert.equal(findings.length, 1);
+});
+
+test("ignores what a browser wouldn't load: comments and lazy-load placeholders", async () => {
+  const body =
+    '<!-- <script src="http://cdn.example.com/old.js"></script> --><img data-src="http://cdn.example.com/a.png" src="/a.png">';
+  assert.deepEqual(await checkMixedContent(setup(body)), []);
+  const after = await checkMixedContent(setup(`${body}<img src="http://cdn.example.com/b.png">`));
+  assert.deepEqual(after.map((f) => f.subject), ["http://cdn.example.com/b.png"]);
+});
+
+test("does not report a page that upgrades its http addresses to https", async () => {
+  const image = '<img src="http://cdn.example.com/a.png">';
+  const policy = "upgrade-insecure-requests";
+  assert.deepEqual(await checkMixedContent(setup(image, undefined, { "content-security-policy": policy })), []);
+  const meta = `<meta http-equiv="Content-Security-Policy" content="${policy}">`;
+  assert.deepEqual(await checkMixedContent(setup(meta + image)), []);
+});
+
+test("reports one finding for many images from one site, without the query string", async () => {
+  const images = Array.from({ length: 50 }, (_, n) => `<img src="http://cdn.example.com/${n}.png?token=abc">`).join("");
+  const findings = await checkMixedContent(setup(images));
+  assert.deepEqual(findings.map((f) => f.subject), ["http://cdn.example.com/0.png"]);
+  assert.doesNotMatch(findings[0].detail, /token/);
+});
+
+test("a page full of unclosed comments stays fast", async () => {
+  const start = Date.now();
+  await checkMixedContent(setup("<!--".repeat(500_000)));
+  await checkMixedContent(setup("<!---->".repeat(300_000)));
+  assert.ok(Date.now() - start < 2000);
 });

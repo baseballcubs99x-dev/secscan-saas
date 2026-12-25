@@ -11,7 +11,7 @@ import type { Version } from "./site";
 
 /**
  * How the report names each planted hole. A new FindingKind fails the type
- * check until it is listed here, so every check gets a hole to find.
+ * check until it is listed here, so a new check can't be left out by accident.
  */
 const PLANTED: Record<FindingKind, string[]> = {
   stripe_live_key: ["exposed_secret:stripe_live:1"],
@@ -31,6 +31,13 @@ const PLANTED: Record<FindingKind, string[]> = {
   exposed_env_file: ["other:env:1"],
   no_clickjacking_protection: ["other:frame:1"],
   reflected_cors_origin: ["other:cors:1"],
+  insecure_session_cookie: ["other:cookie:1"],
+  cookie_missing_attributes: ["other:cookie_attr:1"],
+  open_redirect_pattern: ["other:redirect:1"],
+  // These only apply to https pages, and the practice site is plain http. Their own tests cover them.
+  missing_hsts: [],
+  mixed_content_active: [],
+  mixed_content_passive: [],
 };
 
 export interface PracticeResult {

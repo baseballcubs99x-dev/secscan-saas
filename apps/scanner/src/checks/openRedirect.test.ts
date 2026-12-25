@@ -137,3 +137,19 @@ test("stays fast on a script with many reads and many sinks, none near each othe
   assert.ok(Date.now() - start < 2000, "took too long on a large script with many reads and sinks");
   assert.deepEqual(findings, []);
 });
+
+test("a variable or property called location isn't a jump to another page", async () => {
+  for (const bundle of [
+    "const location = searchParams.get('next'); show(location);",
+    "const next = params.get('next'); shop.location = next;",
+    "const next = params.get('next'); const go = location => next;",
+  ]) {
+    assert.deepEqual(await checkOpenRedirect(setup({ bundle })), [], bundle);
+  }
+});
+
+test("stays fast on a script full of unclosed brackets", async () => {
+  const start = Date.now();
+  await checkOpenRedirect(setup({ bundle: "URLSearchParams(".repeat(300_000) }));
+  assert.ok(Date.now() - start < 3000, "took too long on unclosed brackets");
+});

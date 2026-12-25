@@ -69,3 +69,10 @@ test("runs in both modes and makes no request", async () => {
   await checkHsts({ ...ctx, mode: "passive" });
   await checkHsts({ ...ctx, mode: "active" });
 });
+
+test("does not report an address browsers only ever open over https", async () => {
+  for (const url of ["https://my-shop.lovable.app/", "https://shop.dev/", "https://my-shop.pages.dev/"]) {
+    assert.deepEqual(await checkHsts(setup({}, url)), [], url);
+  }
+  assert.equal((await checkHsts(setup({}, "https://app.example.com/"))).length, 1);
+});

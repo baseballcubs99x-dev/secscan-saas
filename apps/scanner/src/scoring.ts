@@ -259,7 +259,7 @@ const RULES: Record<FindingKind, Rule> = {
       "will still send it over a plain http:// connection if one is ever reached; without HttpOnly, any script on the page - including one " +
       "slipped in through an XSS bug - can read the token outright and reuse it elsewhere.",
     steps: () => [
-      "Find where this cookie is set and add the missing attribute(s): Secure (only sent over https), HttpOnly (JavaScript can't read it, so an XSS bug can't steal it) and SameSite=Lax or Strict.",
+      "Find where this cookie is set and add the missing attribute(s): Secure (only sent over https), HttpOnly (JavaScript can't read it, so an XSS bug can't steal it) and SameSite=Lax or Strict. Leave out HttpOnly if the page's own script has to read the cookie, as Supabase's browser client does.",
       "If the framework's cookie helper doesn't default to these, set them explicitly for every session/auth cookie, not just this one.",
       "Check every other cookie the site sets for the same gap - this check only reports distinct cookie names it saw on the pages it read.",
     ],
@@ -282,7 +282,7 @@ const RULES: Record<FindingKind, Rule> = {
       `Reload the page and check the Set-Cookie header for ${quote(f.subject)} in the browser's network tab for the attribute(s) you added.`,
   },
   missing_hsts: {
-    severity: "medium",
+    severity: "low",
     slug: "hsts",
     title: () => "No effective Strict-Transport-Security (HSTS) header",
     problem: (f) =>
@@ -290,8 +290,8 @@ const RULES: Record<FindingKind, Rule> = {
       "day. Without it, a visitor who types the plain http:// address, or follows an old http:// link, connects unencrypted first and " +
       "can be downgraded or intercepted before ever reaching https (SSL stripping).",
     steps: () => [
-      "Send Strict-Transport-Security: max-age=31536000; includeSubDomains on every https response, not just the home page - set it at the framework or edge-middleware level so it can't be missed on a route.",
-      "Start with a shorter max-age (such as a day) if you're not yet sure every subdomain works over https, then raise it once you are.",
+      "Send Strict-Transport-Security: max-age=31536000 on every https response, not just the home page - set it at the framework or edge-middleware level so it can't be missed on a route.",
+      "Start with a shorter max-age (such as a day), then raise it. Add includeSubDomains only once every subdomain works over https: browsers will refuse to open the ones that don't.",
       "Once it's been live at a high max-age for a while, consider submitting the domain to the HSTS preload list so even a visitor's first request is forced to https.",
     ],
     confirm: (f) =>
@@ -304,7 +304,7 @@ const RULES: Record<FindingKind, Rule> = {
     problem: (f) =>
       `${quote(f.location ?? f.subject)} reads the ${quote(f.subject)} query parameter and passes it straight to a page navigation, ` +
       "with nothing in between that looks like a check against the site's own origin or a fixed list of pages. A link built with that " +
-      "parameter pointing elsewhere sends a visitor straight there while the address bar still shows this site - useful for phishing, " +
+      "parameter pointing elsewhere starts at this site's real address and ends on another one - useful for phishing, " +
       "and for walking off with anything appended to the real target, such as an OAuth token.",
     steps: (f) => [
       `Find where the ${quote(f.subject.replace(/^\?|=$/g, ""))} parameter is read and the code that navigates using it.`,
@@ -315,13 +315,13 @@ const RULES: Record<FindingKind, Rule> = {
       `Visit the page with ${quote(f.subject)} set to an address you control and check the browser is not sent there; it should either stay put or go to a page on this site.`,
   },
   mixed_content_active: {
-    severity: "high",
+    severity: "medium",
     slug: "mixed",
-    title: () => "An https page loads a script or stylesheet over plain http",
+    title: () => "An https page loads a script, stylesheet or frame over plain http",
     problem: (f) =>
-      `${quote(f.location ?? "")} loads a script or stylesheet from the plain http address ${quote(f.subject)}. Anyone on the same ` +
-      "network as a visitor can rewrite that response before it arrives, so this is really code this site doesn't fully control - the " +
-      "same as running attacker-supplied code on every page that includes it.",
+      `${quote(f.location ?? "")} loads a script, stylesheet or frame from the plain http address ${quote(f.subject)}. Browsers ` +
+      "block this, so that part of the page most likely doesn't work. In a browser that doesn't block it, someone on the visitor's " +
+      "network could change it on the way.",
     steps: (f) => [
       `Change ${quote(f.subject)} to https, or move the file onto this site's own origin.`,
       "If the resource truly isn't available over https, replace it with one that is, or self-host it.",
@@ -335,8 +335,8 @@ const RULES: Record<FindingKind, Rule> = {
     slug: "mixed_passive",
     title: () => "An https page loads an image or media file over plain http",
     problem: (f) =>
-      `${quote(f.location ?? "")} loads an image or media file from the plain http address ${quote(f.subject)}. A browser will warn or ` +
-      "block it, and until it's fixed, anyone on the same network as a visitor can swap in a different file or simply see which one loaded.",
+      `${quote(f.location ?? "")} loads an image or media file from the plain http address ${quote(f.subject)}. Depending on the ` +
+      "browser it may not load, or it may load unencrypted, where someone on the visitor's network could see or swap it.",
     steps: (f) => [
       `Change ${quote(f.subject)} to https, or move the file onto this site's own origin.`,
       "Check the rest of the site for the same pattern - this check only looked at the pages it read.",

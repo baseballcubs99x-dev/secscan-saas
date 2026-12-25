@@ -114,3 +114,33 @@ test("a cookie seen only on an extra page is still checked", async () => {
 test("runs in passive mode and makes no request", async () => {
   await checkInsecureCookies(setup({ setCookie: "auth=xyz" }));
 });
+
+test("does not ask to hide cookies that scripts have to read", async () => {
+  for (const name of ["csrftoken", "XSRF-TOKEN", "sb-abcdefgh-auth-token", "sb-abcdefgh-auth-token.0", "theme"]) {
+    assert.deepEqual(await checkInsecureCookies(setup({ setCookie: `${name}=a; Secure; SameSite=Lax` })), [], name);
+  }
+});
+
+test("still reports a Supabase login cookie that can travel unencrypted", async () => {
+  const findings = await checkInsecureCookies(setup({ setCookie: "sb-abcdefgh-auth-token=a; SameSite=Lax" }));
+  assert.equal(findings[0].kind, "insecure_session_cookie");
+  assert.doesNotMatch(findings[0].detail, /HttpOnly/);
+});
+
+test("skips cookies being deleted and ones set by the hosting company", async () => {
+  for (const cookie of [
+    "session=; Max-Age=0",
+    "session=; Expires=Thu, 01 Jan 1970 00:00:00 GMT",
+    "__cf_bm=a; HttpOnly",
+    "AWSALB=a; Path=/",
+  ]) {
+    assert.deepEqual(await checkInsecureCookies(setup({ setCookie: cookie })), [], cookie);
+  }
+  const alive = "session=a; Max-Age=60; Expires=Thu, 01 Jan 1970 00:00:00 GMT";
+  assert.equal((await checkInsecureCookies(setup({ setCookie: alive }))).length, 1);
+});
+
+test("a name that only contains 'author' isn't a login cookie", async () => {
+  const [finding] = await checkInsecureCookies(setup({ setCookie: "last_author=a" }));
+  assert.equal(finding.kind, "cookie_missing_attributes");
+});

@@ -17,8 +17,17 @@ import type { Check, RawFinding } from "../context";
  * preferences), is a smaller, usually CSRF-shaped risk.
  */
 
-/** Session/auth-shaped cookie names. `csrf` is left out: a CSRF-token cookie is often meant to be JS-readable (double-submit). */
-const AUTH_LOOKING_NAME = /session|token|auth|\bsid\b|jwt|login|remember/i;
+/** Session/auth-shaped cookie names. */
+const AUTH_LOOKING_NAME = /session|token|auth(?!ors?\b)|\bsid\b|jwt|login|remember/i;
+
+/** CSRF tokens (Django's `csrftoken`, Laravel's `XSRF-TOKEN`) are read by the page's own script by design. */
+const CSRF_NAME = /csrf|xsrf/i;
+
+/** Supabase's own sign-in cookies. Its browser client has to read them, so HttpOnly would break sign-in. */
+const SUPABASE_NAME = /^sb-/i;
+
+/** Set by the hosting company or its firewall, not by the site, so its owner can't change them. */
+const HOSTING_NAME = /^(?:__cf|_cfuvid|cf_|awsalb|awselb|arraffinity)/i;
 
 export const checkInsecureCookies: Check = async (ctx) => {
   const findings: RawFinding[] = [];
@@ -33,14 +42,16 @@ export const checkInsecureCookies: Check = async (ctx) => {
       const cookie = parseCookie(raw);
       if (!cookie.name || seen.has(cookie.name)) continue;
       seen.add(cookie.name);
+      if (cookie.cleared || HOSTING_NAME.test(cookie.name)) continue;
 
+      const looksAuth = AUTH_LOOKING_NAME.test(cookie.name) && !CSRF_NAME.test(cookie.name);
       const missing: string[] = [];
       if (isHttps && !cookie.secure) missing.push("Secure");
-      if (!cookie.httpOnly) missing.push("HttpOnly");
+      // Only a login cookie needs hiding from scripts. Others are often there for scripts to read.
+      if (looksAuth && !cookie.httpOnly && !SUPABASE_NAME.test(cookie.name)) missing.push("HttpOnly");
       if (!cookie.sameSite) missing.push("SameSite");
       if (missing.length === 0) continue;
 
-      const looksAuth = AUTH_LOOKING_NAME.test(cookie.name);
       const severeGap = missing.includes("Secure") || missing.includes("HttpOnly");
 
       if (looksAuth && severeGap) {
@@ -89,6 +100,8 @@ interface ParsedCookie {
   secure: boolean;
   httpOnly: boolean;
   sameSite?: string;
+  /** The site is deleting this cookie, so there's nothing in it to protect. */
+  cleared: boolean;
 }
 
 function parseCookie(cookieString: string): ParsedCookie {
@@ -97,6 +110,8 @@ function parseCookie(cookieString: string): ParsedCookie {
   let secure = false;
   let httpOnly = false;
   let sameSite: string | undefined;
+  let maxAge: number | undefined;
+  let expires: number | undefined;
 
   for (const part of parts.slice(1)) {
     const eq = part.indexOf("=");
@@ -104,8 +119,12 @@ function parseCookie(cookieString: string): ParsedCookie {
     if (key === "secure") secure = true;
     else if (key === "httponly") httpOnly = true;
     else if (key === "samesite") sameSite = (eq < 0 ? "" : part.slice(eq + 1)).trim().toLowerCase();
+    else if (key === "max-age") maxAge = Number(part.slice(eq + 1));
+    else if (key === "expires") expires = Date.parse(part.slice(eq + 1));
   }
-  return { name, secure, httpOnly, sameSite };
+  // Max-Age wins over Expires, as it does in a browser.
+  const cleared = maxAge !== undefined ? maxAge <= 0 : expires !== undefined && expires <= Date.now();
+  return { name, secure, httpOnly, sameSite, cleared };
 }
 
 /**

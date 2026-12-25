@@ -147,7 +147,7 @@ const EXPECTED: Record<
   },
   missing_hsts: {
     category: "other",
-    severity: "medium",
+    severity: "low",
     id: "other:hsts:1",
     subject: "https://app.test/",
     title: "No effective Strict-Transport-Security (HSTS) header",
@@ -161,10 +161,10 @@ const EXPECTED: Record<
   },
   mixed_content_active: {
     category: "other",
-    severity: "high",
+    severity: "medium",
     id: "other:mixed:1",
     subject: "http://cdn.example.com/app.js",
-    title: "An https page loads a script or stylesheet over plain http",
+    title: "An https page loads a script, stylesheet or frame over plain http",
   },
   mixed_content_passive: {
     category: "other",
@@ -215,9 +215,9 @@ test("sorts most severe first", () => {
   const severities = scoreFindings([...KINDS].reverse().map((k) => raw(k))).map((f) => f.severity);
   assert.deepEqual(severities, [
     ...Array(8).fill("critical"),
-    ...Array(6).fill("high"),
+    ...Array(5).fill("high"),
     ...Array(6).fill("medium"),
-    ...Array(3).fill("low"),
+    ...Array(4).fill("low"),
   ]);
 });
 

@@ -19,8 +19,16 @@ import type { Check, RawFinding } from "../context";
  */
 const ONE_DAY_SECONDS = 24 * 60 * 60;
 
+/**
+ * Whole endings that browsers only ever open over https, header or not. They
+ * include .app and .dev, where many AI-built apps live (`*.lovable.app`).
+ */
+const ALWAYS_HTTPS =
+  /\.(?:app|bank|boo|dad|day|dev|esq|foo|ing|insurance|meme|mov|new|nexus|page|phd|prof|rsvp|zip)\.?$/i;
+
 export const checkHsts: Check = async (ctx) => {
   if (protocolOf(ctx.page.url) !== "https:") return [];
+  if (ALWAYS_HTTPS.test(new URL(ctx.page.url).hostname)) return [];
 
   const header = ctx.page.headers["strict-transport-security"];
   const maxAge = maxAgeOf(header);

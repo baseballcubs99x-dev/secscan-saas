@@ -30,12 +30,19 @@ import type { Check, RawFinding } from "../context";
 const REDIRECT_PARAM =
   /^(?:redirect(?:_?url|_?uri|_?to)?|next|return(?:_?to|_?url)?|url|dest(?:ination)?|continue|goto|target)$/i;
 
-/** A `.get("name")` or `["name"]` read, close enough to `URLSearchParams`/`query`/`params` to be the query string. */
+/**
+ * A `.get("name")` or `["name"]` read, close enough to `URLSearchParams`/`query`/`params` to be the query string.
+ * Every gap has a limit: without one, a script full of unclosed brackets makes this rescan the file each time.
+ */
 const PARAM_READ =
-  /(?:URLSearchParams\s*\([^)]*\)|\b(?:query|params|searchParams)\b)[^;\n]{0,40}?(?:\.get\(\s*["'`]([\w-]+)["'`]\s*\)|\[\s*["'`]([\w-]+)["'`]\s*\])/g;
+  /(?:URLSearchParams\s{0,5}\([^)]{0,200}\)|\b(?:query|params|searchParams)\b)[^;\n]{0,40}?(?:\.get\(\s*["'`]([\w-]+)["'`]\s*\)|\[\s*["'`]([\w-]+)["'`]\s*\])/g;
 
-/** A navigation sink: an assignment to `location`/`location.href`, or a call that jumps there. */
-const LOCATION_SINK = /\b(?:window\.)?location(?:\.href)?\s*=(?!=)|\b(?:window\.)?location\.(?:assign|replace)\s*\(|\bwindow\.open\s*\(/g;
+/**
+ * A navigation sink: an assignment to `location`/`location.href`, or a call that jumps there.
+ * A variable or another object's property that happens to be called `location` isn't one.
+ */
+const LOCATION_SINK =
+  /(?<![\w$.]|\b(?:const|let|var)\s)(?:(?:window|document|self|top)\.)?location(?:\.href)?\s*=(?![=>])|\b(?:window\.)?location\.(?:assign|replace)\s*\(|\bwindow\.open\s*\(/g;
 
 /** Text between the read and the sink that looks like it's checking the value first. */
 const VALIDATION_HINT =
@@ -62,8 +69,8 @@ export const checkOpenRedirect: Check = async (ctx) => {
       detail:
         `This page's own code reads the \`${match.param}\` query parameter and passes it straight to ${match.sink}, ` +
         "with nothing in between that looks like a check against the site's own origin or a fixed list of pages. " +
-        `A link such as \`?${match.param}=https://attacker.example\` would send a visitor straight there while the address bar ` +
-        "still shows this site - useful for phishing, and for walking off with anything appended to the real target, such as an OAuth token.",
+        `A link such as \`?${match.param}=https://attacker.example\` starts at this site's real address and ends on another one - ` +
+        "useful for phishing, and for walking off with anything appended to the real target, such as an OAuth token.",
       location: source.url,
     });
   }
