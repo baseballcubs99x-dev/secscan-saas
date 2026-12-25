@@ -4,6 +4,7 @@ import { useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { getSupabaseBrowser } from "../lib/supabaseBrowser";
+import { Accordion } from "../components/Accordion";
 import { color, marketingWidth, inputStyle, radius } from "../lib/theme";
 
 function normalizeUrl(raw: string): string {
@@ -64,7 +65,7 @@ export default function Home() {
         }}
         className="hero"
       >
-        <div>
+        <div className="hero-reveal">
           <h1
             style={{
               fontSize: "clamp(38px,5.6vw,60px)",
@@ -157,15 +158,39 @@ export default function Home() {
           <ul
             style={{
               marginTop: 32,
-              paddingLeft: 20,
+              listStyle: "none",
+              padding: 0,
               color: color.soft,
               fontSize: 15,
-              lineHeight: 1.8,
+              display: "grid",
+              gap: 10,
             }}
           >
-            <li>We never log in to your site or try your passwords.</li>
-            <li>We never store the key itself — only that it&apos;s exposed.</li>
-            <li>We never show you, or anyone else, the full key.</li>
+            {[
+              "We never log in to your site or try your passwords.",
+              "We never store the key itself — only that it's exposed.",
+              "We never show you, or anyone else, the full key.",
+            ].map((line) => (
+              <li key={line} style={{ display: "flex", gap: 10, alignItems: "flex-start" }}>
+                <svg
+                  width="16"
+                  height="16"
+                  viewBox="0 0 16 16"
+                  fill="none"
+                  aria-hidden="true"
+                  style={{ flex: "none", marginTop: 3 }}
+                >
+                  <path
+                    d="M3 8.5l3 3 7-7"
+                    stroke={color.ink}
+                    strokeWidth="1.6"
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                  />
+                </svg>
+                {line}
+              </li>
+            ))}
           </ul>
         </div>
 
@@ -179,7 +204,7 @@ export default function Home() {
             boxShadow: "0 24px 60px -24px rgba(28,25,23,0.22)",
             display: "block",
           }}
-          className="scan-card"
+          className="scan-card hero-reveal hero-reveal-delay"
         >
           <div style={{ padding: "22px 24px", borderBottom: `1px solid ${color.line}` }}>
             <p style={{ fontSize: 15, color: color.soft }}>Example report, not a real site</p>
@@ -322,6 +347,7 @@ fetch("/api/chat", { body: message })
             style={{
               padding: 32,
               border: `1px solid ${color.line}`,
+              borderTop: `3px solid ${color.ink}`,
               borderRadius: radius.lg,
             }}
           >
@@ -357,18 +383,24 @@ fetch("/api/chat", { body: message })
         >
           Questions
         </h2>
-        <div style={{ marginTop: 32, display: "grid", gap: 28, maxWidth: 720 }}>
-          {FAQ.map(({ q, a }) => (
-            <div key={q}>
-              <h3 style={{ fontSize: 19, fontWeight: 600 }}>{q}</h3>
-              <p style={{ color: color.soft, fontSize: 17, marginTop: 8, lineHeight: 1.6 }}>{a}</p>
-            </div>
-          ))}
+        <div style={{ marginTop: 32, maxWidth: 720 }}>
+          <Accordion items={FAQ} />
         </div>
       </div>
 
       <style>{`
         @keyframes secscan-spin { to { transform: rotate(360deg); } }
+        @keyframes secscan-reveal {
+          from { opacity: 0; transform: translateY(10px); }
+          to { opacity: 1; transform: translateY(0); }
+        }
+        .hero-reveal {
+          animation: secscan-reveal 0.5s cubic-bezier(0.16, 1, 0.3, 1) both;
+        }
+        .hero-reveal-delay { animation-delay: 0.1s; }
+        @media (prefers-reduced-motion: reduce) {
+          .hero-reveal { animation: none; }
+        }
         @media (max-width: 860px) {
           .hero { grid-template-columns: minmax(0,1fr) !important; gap: 40px !important; }
           .before-after { gap: 32px !important; }

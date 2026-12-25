@@ -125,10 +125,12 @@ export default function RootLayout({ children }: { children: ReactNode }) {
             cursor: default;
           }
           .scan-card, .finding-card {
-            transition: border-color 0.15s ease;
+            transition: border-color 0.15s ease, box-shadow 0.15s ease, transform 0.15s ease;
           }
           .scan-card:hover, .scan-card:focus-visible {
             border-color: #0A0A0A !important;
+            box-shadow: 0 16px 32px -20px rgba(10,10,10,0.3);
+            transform: translateY(-2px);
           }
           @media (max-width: 640px) {
             header nav a:not(:last-child) { display: none; }
