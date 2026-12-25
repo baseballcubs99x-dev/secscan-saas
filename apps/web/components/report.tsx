@@ -6,6 +6,13 @@ import { color, severityColor, monoStack, radius } from "../lib/theme";
 
 const SEVERITIES: Severity[] = ["critical", "high", "medium", "low"];
 
+const dotStyle = {
+  width: 7,
+  height: 7,
+  borderRadius: "50%",
+  background: color.edge,
+} as const;
+
 function cap(s: string) {
   return s[0].toUpperCase() + s.slice(1);
 }
@@ -46,8 +53,9 @@ export function SeverityCountRow({ counts }: { counts: Record<string, number> })
         <span key={s}>
           <b
             style={{
-              fontSize: 26,
+              fontSize: 28,
               letterSpacing: "-0.02em",
+              fontVariantNumeric: "tabular-nums",
               marginRight: 7,
               color: counts[s] ? severityColor[s] : color.ink,
             }}
@@ -179,9 +187,17 @@ export function FindingCard({
             borderBottom: `1px solid ${color.line}`,
             fontWeight: 600,
             fontSize: 15,
+            background: color.panel,
           }}
         >
-          Paste this into your AI tool
+          <span style={{ display: "flex", alignItems: "center", gap: 10 }}>
+            <span style={{ display: "flex", gap: 4 }} aria-hidden>
+              <span style={dotStyle} />
+              <span style={dotStyle} />
+              <span style={dotStyle} />
+            </span>
+            Paste this into your AI tool
+          </span>
           <CopyButton text={finding.fixPrompt} />
         </div>
         <pre

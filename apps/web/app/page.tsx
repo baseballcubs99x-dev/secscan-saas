@@ -5,7 +5,8 @@ import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { getSupabaseBrowser } from "../lib/supabaseBrowser";
 import { Accordion } from "../components/Accordion";
-import { color, marketingWidth, inputStyle, radius } from "../lib/theme";
+import { TerminalWindow } from "../components/Terminal";
+import { color, marketingWidth, inputStyle, radius, monoStack } from "../lib/theme";
 
 function normalizeUrl(raw: string): string {
   const trimmed = raw.trim();
@@ -129,20 +130,13 @@ export default function Home() {
                 whiteSpace: "nowrap",
               }}
             >
-              {loading && (
-                <span
-                  aria-hidden
-                  style={{
-                    width: 14,
-                    height: 14,
-                    borderRadius: "50%",
-                    border: "2px solid rgba(255,255,255,0.4)",
-                    borderTopColor: "#fff",
-                    animation: "secscan-spin 0.7s linear infinite",
-                  }}
-                />
+              {loading ? (
+                <span style={{ fontFamily: monoStack, fontSize: 15 }}>
+                  scanning<span className="secscan-cursor" aria-hidden>▍</span>
+                </span>
+              ) : (
+                "Check my site"
               )}
-              {loading ? "Scanning…" : "Check my site"}
             </button>
           </form>
           <p style={{ marginTop: 14, fontSize: 15, color: color.soft }}>
@@ -194,18 +188,27 @@ export default function Home() {
           </ul>
         </div>
 
-        <Link
-          href="/example"
-          style={{
-            textDecoration: "none",
-            color: "inherit",
-            border: `1px solid ${color.line}`,
-            borderRadius: radius.lg,
-            boxShadow: "0 24px 60px -24px rgba(28,25,23,0.22)",
-            display: "block",
-          }}
-          className="scan-card hero-reveal hero-reveal-delay"
+        <div
+          className="hero-reveal hero-reveal-delay"
+          style={{ position: "relative", padding: 14 }}
         >
+          {/* A scan reticle, not decoration: it frames the one place on the
+              page that shows what a scan actually finds. */}
+          {(["tl", "tr", "bl", "br"] as const).map((corner) => (
+            <span key={corner} aria-hidden className={`reticle reticle-${corner}`} />
+          ))}
+          <Link
+            href="/example"
+            style={{
+              textDecoration: "none",
+              color: "inherit",
+              border: `1px solid ${color.line}`,
+              borderRadius: radius.lg,
+              boxShadow: "0 24px 60px -24px rgba(28,25,23,0.22)",
+              display: "block",
+            }}
+            className="scan-card"
+          >
           <div style={{ padding: "22px 24px", borderBottom: `1px solid ${color.line}` }}>
             <p style={{ fontSize: 15, color: color.soft }}>Example report, not a real site</p>
             <h3 style={{ fontSize: 24, marginTop: 2 }}>3 problems found</h3>
@@ -233,7 +236,8 @@ export default function Home() {
               prompt to paste into your AI tool.
             </p>
           </div>
-        </Link>
+          </Link>
+        </div>
       </div>
 
       <div style={{ background: color.ink, color: "#fff", padding: "88px 0", marginTop: 72 }}>
@@ -263,38 +267,46 @@ export default function Home() {
                 The key sits in code every visitor downloads. Anyone can copy it and use your
                 account.
               </p>
-              <pre
-                style={{
-                  background: "#262626",
-                  padding: 18,
-                  borderRadius: radius.sm,
-                  marginTop: 18,
-                  lineHeight: 1.6,
-                  fontSize: 14.5,
-                  whiteSpace: "pre-wrap",
-                }}
-              >{`// in the visitor's browser
+              <div style={{ marginTop: 18 }}>
+                <TerminalWindow label="chat.js" dark>
+                  <pre
+                    style={{
+                      margin: 0,
+                      background: "#1A1A1A",
+                      padding: 18,
+                      lineHeight: 1.6,
+                      fontSize: 14.5,
+                      fontFamily: monoStack,
+                      whiteSpace: "pre-wrap",
+                    }}
+                  >{`// in the visitor's browser
 const key = "sk-•••••••••••••"
 callOpenAI(key, message)`}</pre>
+                </TerminalWindow>
+              </div>
             </div>
             <div>
               <h3 style={{ fontSize: 19, fontWeight: 600 }}>After — example</h3>
               <p style={{ color: "#CFCFCF", fontSize: 18, marginTop: 10 }}>
                 The key lives on your server, and the old one no longer works.
               </p>
-              <pre
-                style={{
-                  background: "#262626",
-                  padding: 18,
-                  borderRadius: radius.sm,
-                  marginTop: 18,
-                  lineHeight: 1.6,
-                  fontSize: 14.5,
-                  whiteSpace: "pre-wrap",
-                }}
-              >{`// in the visitor's browser
+              <div style={{ marginTop: 18 }}>
+                <TerminalWindow label="api/chat.ts" dark>
+                  <pre
+                    style={{
+                      margin: 0,
+                      background: "#1A1A1A",
+                      padding: 18,
+                      lineHeight: 1.6,
+                      fontSize: 14.5,
+                      fontFamily: monoStack,
+                      whiteSpace: "pre-wrap",
+                    }}
+                  >{`// in the visitor's browser
 fetch("/api/chat", { body: message })
 // the key never leaves your server`}</pre>
+                </TerminalWindow>
+              </div>
             </div>
           </div>
         </div>
@@ -329,10 +341,11 @@ fetch("/api/chat", { body: message })
             <strong
               style={{
                 display: "block",
-                fontSize: 44,
+                fontSize: 48,
                 letterSpacing: "-0.03em",
                 lineHeight: 1,
                 margin: "14px 0 18px",
+                fontVariantNumeric: "tabular-nums",
               }}
             >
               $0
@@ -355,10 +368,11 @@ fetch("/api/chat", { body: message })
             <strong
               style={{
                 display: "block",
-                fontSize: 44,
+                fontSize: 48,
                 letterSpacing: "-0.03em",
                 lineHeight: 1,
                 margin: "14px 0 18px",
+                fontVariantNumeric: "tabular-nums",
               }}
             >
               $29
@@ -389,7 +403,8 @@ fetch("/api/chat", { body: message })
       </div>
 
       <style>{`
-        @keyframes secscan-spin { to { transform: rotate(360deg); } }
+        @keyframes secscan-blink { 50% { opacity: 0; } }
+        .secscan-cursor { animation: secscan-blink 1s step-end infinite; }
         @keyframes secscan-reveal {
           from { opacity: 0; transform: translateY(10px); }
           to { opacity: 1; transform: translateY(0); }
@@ -401,6 +416,17 @@ fetch("/api/chat", { body: message })
         @media (prefers-reduced-motion: reduce) {
           .hero-reveal { animation: none; }
         }
+        .reticle {
+          position: absolute;
+          width: 18px;
+          height: 18px;
+          border: 2px solid #0A0A0A;
+          opacity: 0.35;
+        }
+        .reticle-tl { top: 0; left: 0; border-right: none; border-bottom: none; }
+        .reticle-tr { top: 0; right: 0; border-left: none; border-bottom: none; }
+        .reticle-bl { bottom: 0; left: 0; border-right: none; border-top: none; }
+        .reticle-br { bottom: 0; right: 0; border-left: none; border-top: none; }
         @media (max-width: 860px) {
           .hero { grid-template-columns: minmax(0,1fr) !important; gap: 40px !important; }
           .before-after { gap: 32px !important; }
