@@ -72,7 +72,7 @@ export default function RootLayout({ children }: { children: ReactNode }) {
           >
             <p style={{ maxWidth: "34em", fontSize: 15, color: color.soft, margin: 0 }}>
               The free scan only reads what any visitor's browser can see. We never store the
-              secrets we find. Built by a two-person team.
+              secrets we find.
             </p>
             <nav style={{ display: "flex", flexWrap: "wrap", gap: "4px 22px" }}>
               <a href="mailto:hello@secscan.dev" className="nav-link" style={{ fontSize: 15 }}>

@@ -29,7 +29,7 @@ export const monoStack =
   '"Geist Mono", ui-monospace, "SF Mono", Menlo, Consolas, monospace';
 
 /** Marketing/hero pages (home) get the wider measure; reading pages share one narrower width. */
-export const marketingWidth = 1120;
+export const marketingWidth = 1160;
 export const contentWidth = 760;
 
 export const space = {
