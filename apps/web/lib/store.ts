@@ -11,6 +11,7 @@ import { getSupabaseAdmin } from "./supabase";
 interface ScanRecord {
   report: ScanReport;
   unlocked: boolean;
+  userId?: string;
 }
 
 // --- in-memory fallback -----------------------------------------------
@@ -31,7 +32,7 @@ export async function saveScan(id: string, report: ScanReport, userId?: string):
     if (error) throw new Error(`saveScan failed: ${error.message}`);
     return;
   }
-  memoryScans.set(id, { report, unlocked: false });
+  memoryScans.set(id, { report, unlocked: false, userId });
 }
 
 export async function getScan(id: string): Promise<ScanRecord | undefined> {
@@ -39,14 +40,35 @@ export async function getScan(id: string): Promise<ScanRecord | undefined> {
   if (supabase) {
     const { data, error } = await supabase
       .from("scans")
-      .select("report, unlocked")
+      .select("report, unlocked, user_id")
       .eq("id", id)
       .maybeSingle();
     if (error) throw new Error(`getScan failed: ${error.message}`);
     if (!data) return undefined;
-    return { report: data.report as ScanReport, unlocked: data.unlocked as boolean };
+    return {
+      report: data.report as ScanReport,
+      unlocked: data.unlocked as boolean,
+      userId: (data.user_id as string | null) ?? undefined,
+    };
   }
   return memoryScans.get(id);
+}
+
+/** Replaces a scan's report, e.g. after upgrading a passive scan to an active one. */
+export async function updateScanReport(id: string, report: ScanReport): Promise<boolean> {
+  const supabase = getSupabaseAdmin();
+  if (supabase) {
+    const { error, count } = await supabase
+      .from("scans")
+      .update({ report }, { count: "exact" })
+      .eq("id", id);
+    if (error) throw new Error(`updateScanReport failed: ${error.message}`);
+    return (count ?? 0) > 0;
+  }
+  const record = memoryScans.get(id);
+  if (!record) return false;
+  record.report = report;
+  return true;
 }
 
 export async function unlockScan(id: string): Promise<boolean> {
