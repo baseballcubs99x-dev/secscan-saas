@@ -90,3 +90,13 @@ test("de-dupes the same http resource used twice", async () => {
 test("runs in passive mode and makes no request", async () => {
   await checkMixedContent(setup('<img src="http://cdn.example.com/logo.png">'));
 });
+
+test("a page full of unclosed tags stays fast", async () => {
+  // An unclosed `<a` used to make the tag regex scan to the end of the page
+  // on every attempt, making the whole check roughly quadratic in page size.
+  const body = "<a ".repeat(50_000) + '<img src="http://cdn.example.com/logo.png">';
+  const start = Date.now();
+  const findings = await checkMixedContent(setup(body));
+  assert.ok(Date.now() - start < 1000, "took too long on a page full of unclosed tags");
+  assert.equal(findings.length, 1);
+});

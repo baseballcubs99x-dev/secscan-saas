@@ -3,9 +3,12 @@ import type { Check, RawFinding } from "../context";
 
 /**
  * Looks for an https page that loads a resource over plain http - mixed
- * content. Pure HTML reading, no extra request, so it runs in both modes.
- * Only applies on an https page: there's nothing "mixed" to report on a
- * plain http one.
+ * content. No extra request is needed - this is pure HTML reading - but
+ * it's wired to active mode only, the same as clickjacking.ts: this is
+ * common enough on otherwise-fine sites that firing it on every
+ * free/passive scan would swamp a report with one low-urgency finding
+ * almost every time. Only applies on an https page: there's nothing
+ * "mixed" to report on a plain http one.
  *
  * Graded by what the http resource can do once a network attacker rewrites
  * it in transit: a script or stylesheet runs as part of the page, so
@@ -35,7 +38,8 @@ const PASSIVE_TAGS: Record<string, TagSpec> = {
   embed: { attr: "src" },
 };
 
-const TAG = /<([a-z]+)\b([^>]*)>/gi;
+/** Stops at the next `<`, not just the next `>`: an unclosed tag otherwise makes this scan to the end of the page every time it's tried. */
+const TAG = /<([a-z]+)\b([^<>]*)>/gi;
 
 export const checkMixedContent: Check = async (ctx) => {
   const findings: RawFinding[] = [];

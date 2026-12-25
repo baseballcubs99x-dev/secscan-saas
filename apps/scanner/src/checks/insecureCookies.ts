@@ -3,8 +3,11 @@ import type { Check, RawFinding } from "../context";
 
 /**
  * Reads every Set-Cookie header already on the pages fetched and checks the
- * Secure, HttpOnly and SameSite attributes. No extra request: this is pure
- * header reading, so it runs in both modes.
+ * Secure, HttpOnly and SameSite attributes. No extra request is needed - this
+ * is pure header reading - but it's wired to active mode only, the same as
+ * clickjacking.ts: a gap here is common even on otherwise-fine sites, so
+ * firing it on every free/passive scan would swamp a report with one
+ * low-urgency finding almost every time.
  *
  * A cookie whose name looks like a session or auth token missing Secure or
  * HttpOnly is graded separately, and higher, than any other attribute gap:

@@ -3,8 +3,11 @@ import type { Check, RawFinding } from "../context";
 /**
  * Checks the home page's Strict-Transport-Security header: whether it's
  * there at all, and whether its max-age gives real protection. No extra
- * request - reads a header already on the page response - so it runs in
- * both modes.
+ * request is needed - it only reads a header already on the page response -
+ * but it's wired to active mode only, the same as clickjacking.ts: the
+ * header is missing on a lot of otherwise-fine sites, so firing it on every
+ * free/passive scan would swamp a report with one low-urgency finding
+ * almost every time.
  *
  * Only looked at when the page was itself reached over https: an http-only
  * site has a bigger, different problem (nothing is encrypted at all) that
