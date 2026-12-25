@@ -4,8 +4,9 @@ import { getScan } from "../../../lib/store";
 import { toTeaser } from "@secscan/shared/types";
 import UnlockButton from "./UnlockButton";
 import SaveAccountPrompt from "./SaveAccountPrompt";
-import { FindingCard, SeverityCountRow, CopyAllFixesButton } from "../../../components/report";
-import { color, contentWidth, radius } from "../../../lib/theme";
+import FullReport from "./FullReport";
+import { SeverityCountRow } from "../../../components/report";
+import { color, contentWidth, radius, severityColor } from "../../../lib/theme";
 
 const SCAN_ID = /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
 
@@ -129,41 +130,53 @@ export default async function ScanResultsPage({ params }: { params: { id: string
         </p>
       )}
 
-      {unlocked && report.findings.length > 1 && (
-        <div style={{ display: "flex", justifyContent: "flex-end", marginBottom: 12 }}>
-          <CopyAllFixesButton findings={report.findings} />
+      {unlocked ? (
+        // Paid, but detail/fixPrompt (and even title/id) aren't in this
+        // page's HTML: they're fetched client-side only once ownership is
+        // proven too (see lib/reportAccess.ts) — payment alone must never
+        // reveal a site's exposed keys and secrets, or even what kind of
+        // finding exists, to whoever happened to pay for the scan. Until
+        // then FullReport renders the exact same kind of placeholder as
+        // the locked view below.
+        <FullReport scanId={params.id} url={report.url} severities={report.findings.map((f) => f.severity)} />
+      ) : (
+        <div style={{ marginTop: 24 }}>
+          {report.findings.map((finding, index) => (
+            <div
+              key={index}
+              style={{
+                padding: 16,
+                border: `1px solid ${color.line}`,
+                borderRadius: radius.sm,
+                marginBottom: 12,
+              }}
+            >
+              <strong style={{ color: severityColor[finding.severity] }}>
+                [{finding.severity.toUpperCase()}]
+              </strong>{" "}
+              {/* The real title, detail and fixPrompt never reach this page's
+                  HTML when locked — a blurred version of the real text is
+                  still readable via view-source or by disabling CSS, which a
+                  security product can't afford. This placeholder carries no
+                  information about what was actually found. */}
+              <span style={{ filter: "blur(6px)", userSelect: "none", color: color.soft }}>
+                Unlock the full report to see this finding's title and the exact fix.
+              </span>
+            </div>
+          ))}
         </div>
       )}
 
-      <div>
-        {report.findings.map((finding, index) => (
-          <FindingCard
-            key={unlocked ? finding.id : index}
-            finding={finding}
-            index={index}
-            unlocked={unlocked}
-          />
-        ))}
-      </div>
-
       {!unlocked && report.findings.length > 0 && (
-        <div
-          style={{
-            background: color.ink,
-            color: "#fff",
-            borderRadius: radius.lg,
-            padding: 34,
-            marginTop: 28,
-          }}
-        >
-          <h2 style={{ fontSize: "clamp(28px,3.4vw,32px)", letterSpacing: "-0.02em" }}>
-            See what they are and how to fix them
-          </h2>
-          <p style={{ color: "#CFCFCF", margin: "12px 0 22px", fontSize: 17 }}>
-            The exact problem, where it is, and a fix prompt for each one. $29, one time.
+        <>
+          <p style={{ color: color.soft, fontSize: 14, marginTop: 12 }}>
+            After paying, you'll need to prove you own this site (a quick tag, file or DNS
+            record — most people just paste a ready-made prompt into their AI tool) before the
+            full report unlocks. That's so a stranger can't pay to read another site's exposed
+            keys and secrets.
           </p>
           <UnlockButton scanId={params.id} />
-        </div>
+        </>
       )}
 
       {!unlocked && <SaveAccountPrompt />}
