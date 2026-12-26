@@ -5,21 +5,17 @@ import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { getSupabaseBrowser } from "../lib/supabaseBrowser";
 import { Accordion } from "../components/Accordion";
-import { marketingWidth, monoStack, fontStack, severityColor } from "../lib/theme";
+import { color, marketingWidth, monoStack, fontStack, severityColor } from "../lib/theme";
 
-/**
- * Homepage-only palette, per the design brief in
- * https://github.com/baseballcubs99x-dev/secscan-saas/pull/56 — deliberately
- * not folded into lib/theme.ts, which /scan, /account and /example still use.
- */
+/** The site's black and white theme; red is only for errors. */
 const brand = {
-  ink: "#14191F",
-  bg: "#FFFFFF",
-  surface: "#F5F7F9",
-  soft: "#485361",
-  link: "#1749BC",
-  warn: "#A32424",
-  line: "#DADFE5",
+  ink: color.ink,
+  bg: color.bg,
+  surface: color.panel,
+  soft: color.soft,
+  link: color.ink,
+  warn: severityColor.critical,
+  line: color.line,
 };
 
 function normalizeUrl(raw: string): string {
@@ -146,7 +142,7 @@ export default function Home() {
               style={{
                 display: "flex",
                 gap: 8,
-                border: `1px solid ${error ? brand.warn : "#A7B0BB"}`,
+                border: `1px solid ${error ? brand.warn : color.edge}`,
                 borderRadius: 8,
                 padding: 6,
               }}
@@ -420,7 +416,7 @@ export default function Home() {
 const thStyle: CSSProperties = {
   textAlign: "left",
   padding: "10px 16px",
-  borderBottom: "2px solid #DADFE5",
+  borderBottom: `2px solid ${color.line}`,
   fontSize: 14,
   fontWeight: 650,
 };
@@ -428,14 +424,14 @@ const thStyle: CSSProperties = {
 const thRowStyle: CSSProperties = {
   textAlign: "left",
   padding: "10px 16px",
-  borderBottom: "1px solid #DADFE5",
+  borderBottom: `1px solid ${color.line}`,
   fontWeight: 500,
   fontSize: 15,
 };
 
 const tdStyle: CSSProperties = {
   padding: "10px 16px",
-  borderBottom: "1px solid #DADFE5",
+  borderBottom: `1px solid ${color.line}`,
   fontSize: 15,
 };
 
@@ -450,21 +446,21 @@ const DIFF_LINES: DiffLine[] = [
 const diffLineStyle: Record<DiffLine["type"], CSSProperties> = {
   del: { background: "#FDECEC", color: "#7A271A" },
   add: { background: "#E7F6EC", color: "#14532D" },
-  note: { color: "#485361" },
+  note: { color: color.soft },
 };
 
 const diffMarker: Record<DiffLine["type"], string> = { del: "−", add: "+", note: " " };
 
 function DiffBlock({ label, lines }: { label: string; lines: DiffLine[] }) {
   return (
-    <div style={{ border: "1px solid #DADFE5", borderRadius: 8, overflow: "hidden" }}>
+    <div style={{ border: `1px solid ${color.line}`, borderRadius: 8, overflow: "hidden" }}>
       <div
         style={{
           padding: "8px 14px",
-          borderBottom: "1px solid #DADFE5",
+          borderBottom: `1px solid ${color.line}`,
           fontFamily: monoStack,
           fontSize: 13,
-          color: "#485361",
+          color: color.soft,
         }}
       >
         {label}
