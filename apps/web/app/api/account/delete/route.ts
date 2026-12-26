@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { deleteAccountScans } from "../../../../lib/deleteScans";
 import { getSupabaseAdmin, getUserIdFromRequest } from "../../../../lib/supabase";
 import { getStripe } from "../../../../lib/stripe";
 
@@ -14,6 +15,8 @@ import { getStripe } from "../../../../lib/stripe";
  * orphaned-but-intact scan row would keep that data around indefinitely
  * with no owner able to ask for its removal, which defeats the point of
  * letting someone delete their account.
+ * The one exception is a scan another account has paid for and verified (see
+ * lib/deleteScans.ts): that report is theirs, and they can still remove it.
  */
 export async function POST(request: Request) {
   const userId = await getUserIdFromRequest(request);
@@ -63,20 +66,10 @@ export async function POST(request: Request) {
     }
   }
 
-  const { error: scansError } = await supabase.from("scans").delete().eq("user_id", userId);
-  if (scansError) {
-    return NextResponse.json({ error: scansError.message }, { status: 500 });
-  }
-
-  // Scans made before signing in have no user_id, so the delete above misses
-  // them even if this account later proved it owns the site.
-  const { error: verifiedScansError } = await supabase
-    .from("scans")
-    .delete()
-    .eq("verified_by", userId)
-    .is("user_id", null);
-  if (verifiedScansError) {
-    return NextResponse.json({ error: verifiedScansError.message }, { status: 500 });
+  try {
+    await deleteAccountScans(supabase, userId);
+  } catch (error) {
+    return NextResponse.json({ error: (error as Error).message }, { status: 500 });
   }
 
   const { error: deleteUserError } = await supabase.auth.admin.deleteUser(userId);
