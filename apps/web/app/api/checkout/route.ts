@@ -3,6 +3,7 @@ import { getScan, unlockScan } from "../../../lib/store";
 import { isProductionEnv } from "../../../lib/env";
 import { getStripe } from "../../../lib/stripe";
 import { getAttributionSource } from "../../../lib/attribution";
+import { logError } from "../../../lib/errorLog";
 import { tryTakeCheckoutSlot, visitorKey } from "../../../lib/rateLimit";
 
 /** Which Stripe Price to sell, and in what mode. */
@@ -13,7 +14,12 @@ const PLANS = {
   monthly: { envVar: "STRIPE_PRICE_RESCAN", mode: "subscription" as const },
 };
 
-export async function POST(request: Request) {
+export interface CheckoutDeps {
+  getScan?: typeof getScan;
+}
+
+export async function POST(request: Request, deps: CheckoutDeps = {}) {
+  const getScanFn = deps.getScan ?? getScan;
   const waitMs = tryTakeCheckoutSlot(visitorKey(request));
   if (waitMs > 0) {
     return NextResponse.json(
@@ -31,7 +37,13 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: "Missing id" }, { status: 400 });
   }
 
-  const record = await getScan(id);
+  let record;
+  try {
+    record = await getScanFn(id);
+  } catch (error) {
+    await logError("checkout", error, { scanId: id });
+    return NextResponse.json({ error: "Couldn't look up that scan. Try again in a minute." }, { status: 500 });
+  }
   if (!record) {
     return NextResponse.json({ error: "Scan not found" }, { status: 404 });
   }
@@ -66,15 +78,21 @@ export async function POST(request: Request) {
   }
 
   const origin = request.headers.get("origin") ?? new URL(request.url).origin;
-  const session = await stripe.checkout.sessions.create({
-    mode,
-    line_items: [{ price, quantity: 1 }],
-    success_url: `${origin}/scan/${id}?unlocked=1`,
-    cancel_url: `${origin}/scan/${id}`,
-    // checkout.session.completed fires for both modes; the webhook reads
-    // this to know which scan to unlock without storing anything up front.
-    metadata: { scanId: id, source },
-  });
+  let session;
+  try {
+    session = await stripe.checkout.sessions.create({
+      mode,
+      line_items: [{ price, quantity: 1 }],
+      success_url: `${origin}/scan/${id}?unlocked=1`,
+      cancel_url: `${origin}/scan/${id}`,
+      // checkout.session.completed fires for both modes; the webhook reads
+      // this to know which scan to unlock without storing anything up front.
+      metadata: { scanId: id, source },
+    });
+  } catch (error) {
+    await logError("checkout", error, { scanId: id });
+    return NextResponse.json({ error: "Couldn't start checkout. Try again in a minute." }, { status: 502 });
+  }
 
   if (!session.url) {
     return NextResponse.json({ error: "Stripe didn't return a checkout URL" }, { status: 502 });

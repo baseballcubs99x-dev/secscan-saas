@@ -62,7 +62,7 @@ export async function deepenScan(request: Request, scanId: string, deps: DeepenD
     if (error instanceof OwnershipError) {
       return { status: 403, error: error.message, problems: error.result.problems };
     }
-    const { message, status } = scanFailure(error);
+    const { message, status } = await scanFailure(error);
     return { status, error: message } as DeepenResult;
   }
 

@@ -2,8 +2,14 @@ import type Stripe from "stripe";
 import { NextResponse } from "next/server";
 import { unlockScan } from "../../../../lib/store";
 import { getStripe } from "../../../../lib/stripe";
+import { logError } from "../../../../lib/errorLog";
 
-export async function POST(request: Request) {
+export interface WebhookDeps {
+  unlockScan?: (id: string) => Promise<boolean>;
+}
+
+export async function POST(request: Request, deps: WebhookDeps = {}) {
+  const unlockScanFn = deps.unlockScan ?? unlockScan;
   const secret = process.env.STRIPE_WEBHOOK_SECRET;
   const stripe = getStripe();
   if (!secret || !stripe) {
@@ -37,10 +43,22 @@ export async function POST(request: Request) {
     // via a separate "checkout.session.async_payment_succeeded" event. Only
     // unlock once payment has actually cleared, never on "unpaid".
     if (scanId && session.payment_status !== "unpaid") {
-      const unlocked = await unlockScan(scanId);
+      let unlocked: boolean;
+      try {
+        unlocked = await unlockScanFn(scanId);
+      } catch (error) {
+        // A paid customer whose report never unlocks costs real money and
+        // trust, so this has to go somewhere besides a 500 nobody reads.
+        await logError("webhook", error, { scanId, eventType: event.type });
+        return NextResponse.json({ error: `unlockScan errored for ${scanId}` }, { status: 500 });
+      }
       if (!unlocked) {
         // Report failure so Stripe retries the webhook instead of treating
         // this payment as fulfilled while the scan stays locked forever.
+        await logError("webhook", new Error(`unlockScan found no matching scan`), {
+          scanId,
+          eventType: event.type,
+        });
         return NextResponse.json({ error: `unlockScan failed for ${scanId}` }, { status: 500 });
       }
     }
