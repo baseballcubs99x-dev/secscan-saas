@@ -205,7 +205,8 @@ export default function Home() {
           </form>
 
           <p style={{ marginTop: 16, fontSize: 14, lineHeight: 1.45, color: brand.soft }}>
-            Free without an account. If we find an issue, you can buy the full report for $29.
+            Free without an account. If we find an issue, you can buy the full report for $29 if you
+            can prove the site is yours.
           </p>
           <p style={{ marginTop: 6, fontSize: 14, lineHeight: 1.45, color: brand.soft }}>
             Only check sites you own or have permission to test.
@@ -330,6 +331,7 @@ export default function Home() {
                 ["Issue count and severity", "Yes", "Yes"],
                 ["Explanation and location", "—", "Yes"],
                 ["Suggested fix and AI prompt", "—", "Yes"],
+                ["Who can see it", "Anyone with the link", "Only the site's proven owner"],
                 ["Price", "Free", "$29 once"],
               ].map(([row, free, full]) => (
                 <tr key={row}>
@@ -344,7 +346,8 @@ export default function Home() {
           </table>
         </div>
         <p style={{ marginTop: 20, fontSize: 15, color: brand.soft }}>
-          You apply the changes yourself.
+          To open the full report, you sign in and prove the site is yours by adding a tag, file or
+          DNS record. We give you the text to paste into your AI tool. You apply the fixes yourself.
         </p>
         <div style={{ marginTop: 20, display: "flex", gap: 24, alignItems: "center", flexWrap: "wrap" }}>
           <Link href="/example" style={{ fontSize: 15, color: brand.link }}>
@@ -485,7 +488,7 @@ const FAQ = [
   },
   {
     q: "What do you store?",
-    a: "We never log in to your site or try your passwords. We never store the key itself, only that it's exposed and where. If you create an account, we save your scan results so you can find them again.",
+    a: "We never log in to your site or try your passwords. We never store the key itself, only that it's exposed and where. We save the result of every scan, so its link keeps working. If you're signed in when you scan, it's in your account too.",
   },
   {
     q: "What does an empty result mean?",
@@ -493,7 +496,7 @@ const FAQ = [
   },
   {
     q: "What does the $29 report include?",
-    a: "What each problem is, where it is in your code, and a prompt you can paste into your AI coding tool to fix it. It's a one-time payment, not a subscription — you apply the change yourself.",
+    a: "What each problem is, where it is in your code, and a prompt you can paste into your AI coding tool to fix it. It's a one-time payment, not a subscription. You need to prove the site is yours to open it, so nobody can pay to read another site's exposed keys. You apply the changes yourself.",
   },
   {
     q: "An AI tool like Lovable already scans my app — why use this?",
