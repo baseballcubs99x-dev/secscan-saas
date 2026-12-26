@@ -4,6 +4,7 @@ import { isProductionEnv } from "../../../lib/env";
 import { getStripe } from "../../../lib/stripe";
 import { getAttributionSource } from "../../../lib/attribution";
 import { logError } from "../../../lib/errorLog";
+import { tryTakeCheckoutSlot, visitorKey } from "../../../lib/rateLimit";
 
 /** Which Stripe Price to sell, and in what mode. */
 const PLANS = {
@@ -19,6 +20,14 @@ export interface CheckoutDeps {
 
 export async function POST(request: Request, deps: CheckoutDeps = {}) {
   const getScanFn = deps.getScan ?? getScan;
+  const waitMs = tryTakeCheckoutSlot(visitorKey(request));
+  if (waitMs > 0) {
+    return NextResponse.json(
+      { error: "Too many checkout attempts from this address — wait a bit and try again." },
+      { status: 429, headers: { "Retry-After": String(Math.ceil(waitMs / 1000)) } }
+    );
+  }
+
   const body = await request.json();
   const id = body?.id;
   const plan = body?.plan === "monthly" ? "monthly" : "once";

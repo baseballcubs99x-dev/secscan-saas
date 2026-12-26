@@ -1,7 +1,14 @@
 import { NextResponse } from "next/server";
-import { randomUUID } from "crypto";
+import { randomUUID, timingSafeEqual } from "crypto";
 import type { ScanReport } from "@secscan/shared/types";
 import { saveScan } from "../../../../lib/store";
+
+/** Constant-time string compare: a naive `!==` leaks the secret one byte at a time via response timing. */
+function safeEqual(a: string, b: string): boolean {
+  const bufA = Buffer.from(a);
+  const bufB = Buffer.from(b);
+  return bufA.length === bufB.length && timingSafeEqual(bufA, bufB);
+}
 
 /**
  * Answers the open question on apps/funnel's PR #1: how the funnel saves a
@@ -25,7 +32,8 @@ export async function POST(request: Request) {
       { status: 501 }
     );
   }
-  if (request.headers.get("x-internal-secret") !== secret) {
+  const provided = request.headers.get("x-internal-secret");
+  if (!provided || !safeEqual(provided, secret)) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
 

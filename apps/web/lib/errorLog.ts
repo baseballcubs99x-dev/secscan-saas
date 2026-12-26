@@ -2,7 +2,7 @@ import { getSupabaseAdmin } from "./supabase";
 
 /**
  * Where a caught server error goes. Writes to the `error_log` table
- * (supabase/migrations/0005_error_log.sql) so a failed webhook, checkout, or
+ * (supabase/migrations/0008_error_log.sql) so a failed webhook, checkout, or
  * scan save isn't invisible until a customer complains. Falls back to
  * `console.error` when Supabase isn't configured (local dev) or when the
  * insert itself fails — logging an error must never throw and must never

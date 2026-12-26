@@ -19,10 +19,19 @@ async function seedScan(): Promise<string> {
   return id;
 }
 
-function request(id: string): Request {
+// Each test gets its own visitor IP, so one test's checkout attempts never
+// count against another's rate-limit budget.
+let visitorCounter = 0;
+function nextVisitorIp(): string {
+  visitorCounter += 1;
+  return `203.0.113.${visitorCounter}`;
+}
+
+function request(id: string, ip = nextVisitorIp(), body?: Record<string, unknown>): Request {
   return new Request("http://localhost/api/checkout", {
     method: "POST",
-    body: JSON.stringify({ id }),
+    headers: { "x-forwarded-for": ip },
+    body: JSON.stringify(body ?? { id }),
   });
 }
 
@@ -104,6 +113,39 @@ test("with STRIPE_SECRET_KEY set but no STRIPE_PRICE_UNLOCK, fails clearly inste
 test("missing id is rejected before any lookup", async () => {
   const res = await POST(new Request("http://localhost/api/checkout", { method: "POST", body: "{}" }));
   assert.equal(res.status, 400);
+});
+
+test("a visitor over the checkout rate limit gets a 429, not a Stripe or unlock attempt", async () => {
+  const original = {
+    NODE_ENV: env.NODE_ENV,
+    STRIPE_SECRET_KEY: env.STRIPE_SECRET_KEY,
+    CHECKOUT_MAX_REQUESTS_PER_VISITOR_PER_MIN: env.CHECKOUT_MAX_REQUESTS_PER_VISITOR_PER_MIN,
+  };
+  try {
+    delete env.STRIPE_SECRET_KEY;
+    env.NODE_ENV = "development";
+    env.CHECKOUT_MAX_REQUESTS_PER_VISITOR_PER_MIN = "1";
+
+    const ip = nextVisitorIp();
+    const idA = await seedScan();
+    const idB = await seedScan();
+
+    const first = await POST(request(idA, ip));
+    assert.equal(first.status, 200, "the first attempt is under the limit");
+
+    const second = await POST(request(idB, ip));
+    const body = await second.json();
+    assert.equal(second.status, 429);
+    assert.match(body.error, /too many/i);
+    assert.ok(second.headers.get("Retry-After"));
+  } finally {
+    restore(original);
+    if (original.CHECKOUT_MAX_REQUESTS_PER_VISITOR_PER_MIN === undefined) {
+      delete env.CHECKOUT_MAX_REQUESTS_PER_VISITOR_PER_MIN;
+    } else {
+      env.CHECKOUT_MAX_REQUESTS_PER_VISITOR_PER_MIN = original.CHECKOUT_MAX_REQUESTS_PER_VISITOR_PER_MIN;
+    }
+  }
 });
 
 test("when getScan throws (e.g. a DB error), logs it and returns 500", async () => {

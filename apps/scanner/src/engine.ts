@@ -1,4 +1,11 @@
 import type { Finding, FindingCategory, ScanReport, Severity } from "@secscan/shared/types";
+import { checkExposedFiles } from "./checks/exposedFiles";
+import { checkClickjacking } from "./checks/clickjacking";
+import { checkCors } from "./checks/cors";
+import { checkHsts } from "./checks/hsts";
+import { checkInsecureCookies } from "./checks/insecureCookies";
+import { checkMixedContent } from "./checks/mixedContent";
+import { checkOpenRedirect } from "./checks/openRedirect";
 import { checkRateLimit } from "./checks/rateLimit";
 import { checkRoutes } from "./checks/routes";
 import { checkSecrets } from "./checks/secrets";
@@ -18,6 +25,13 @@ const CHECKS: Record<ScanMode, NamedCheck[]> = {
     ["supabase", checkSupabase],
     ["routes", checkRoutes],
     ["rateLimit", checkRateLimit],
+    ["exposedFiles", checkExposedFiles],
+    ["clickjacking", checkClickjacking],
+    ["cors", checkCors],
+    ["insecureCookies", checkInsecureCookies],
+    ["hsts", checkHsts],
+    ["openRedirect", checkOpenRedirect],
+    ["mixedContent", checkMixedContent],
   ],
 };
 
