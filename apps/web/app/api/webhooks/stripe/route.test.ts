@@ -174,6 +174,41 @@ test("an unrelated event type is accepted but doesn't unlock anything", async ()
   }
 });
 
+test("when unlockScan throws (e.g. a DB error), logs it and returns 500 so Stripe retries", async () => {
+  const original = { STRIPE_SECRET_KEY: env.STRIPE_SECRET_KEY, STRIPE_WEBHOOK_SECRET: env.STRIPE_WEBHOOK_SECRET };
+  const loggedErrors: unknown[] = [];
+  const originalConsoleError = console.error;
+  console.error = (...args: unknown[]) => {
+    loggedErrors.push(args);
+  };
+  try {
+    env.STRIPE_SECRET_KEY = "sk_test_dummy";
+    env.STRIPE_WEBHOOK_SECRET = WEBHOOK_SECRET;
+    const id = await seedScan();
+    const body = JSON.stringify({
+      type: "checkout.session.completed",
+      data: { object: { metadata: { scanId: id }, payment_status: "paid" } },
+    });
+
+    const res = await POST(signedRequest(body), {
+      unlockScan: async () => {
+        throw new Error("supabase is down");
+      },
+    });
+    const json = await res.json();
+
+    assert.equal(res.status, 500);
+    assert.match(json.error, /unlockScan/);
+    assert.ok(loggedErrors.length > 0, "expected the failure to be logged somewhere");
+
+    const record = await getScan(id);
+    assert.equal(record?.unlocked, false);
+  } finally {
+    console.error = originalConsoleError;
+    restore(original);
+  }
+});
+
 function restore(original: { STRIPE_SECRET_KEY: string | undefined; STRIPE_WEBHOOK_SECRET: string | undefined }) {
   if (original.STRIPE_SECRET_KEY === undefined) delete env.STRIPE_SECRET_KEY;
   else env.STRIPE_SECRET_KEY = original.STRIPE_SECRET_KEY;

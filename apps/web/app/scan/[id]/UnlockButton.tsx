@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
-import { radius } from "../../../lib/theme";
+import { buttonStyle } from "../../../lib/theme";
 
 export default function UnlockButton({ scanId }: { scanId: string }) {
   const router = useRouter();
@@ -35,18 +35,8 @@ export default function UnlockButton({ scanId }: { scanId: string }) {
     <button
       onClick={unlock}
       disabled={loading}
-      className="btn-invert"
-      style={{
-        padding: "0 28px",
-        minHeight: 52,
-        fontSize: 16,
-        fontWeight: 600,
-        background: "#FFFFFF",
-        color: "#0A0A0A",
-        border: "none",
-        borderRadius: radius.sm,
-        cursor: loading ? "default" : "pointer",
-      }}
+      className="btn-primary"
+      style={{ ...buttonStyle, marginTop: 16, cursor: loading ? "default" : "pointer" }}
     >
       {loading ? "Unlocking…" : "Unlock full report — $29"}
     </button>

@@ -2,7 +2,9 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import type { Session } from "@supabase/supabase-js";
+import { returnPath } from "../../lib/returnTo";
 import { getSupabaseBrowser } from "../../lib/supabaseBrowser";
 import {
   severityColor,
@@ -28,9 +30,12 @@ export default function AccountPage() {
   const supabase = getSupabaseBrowser();
   const [session, setSession] = useState<Session | null>(null);
   const [checkedSession, setCheckedSession] = useState(false);
+  const [next, setNext] = useState<string | null>(null);
+  const router = useRouter();
 
   useEffect(() => {
     if (!supabase) return;
+    setNext(returnPath(window.location.search));
     supabase.auth.getSession().then(({ data }) => {
       setSession(data.session);
       setCheckedSession(true);
@@ -40,6 +45,12 @@ export default function AccountPage() {
     });
     return () => listener.subscription.unsubscribe();
   }, [supabase]);
+
+  // Someone who came here to open a report they paid for goes back to it as
+  // soon as they're signed in, including from the link in the confirmation email.
+  useEffect(() => {
+    if (session && next) router.replace(next);
+  }, [session, next, router]);
 
   if (!supabase) {
     return (
@@ -57,7 +68,17 @@ export default function AccountPage() {
     );
   }
 
-  return <Page>{session ? <ScanHistory session={session} /> : <AuthForm />}</Page>;
+  if (session && next) {
+    return (
+      <Page>
+        <p>
+          Opening your report… <Link href={next}>Open it now</Link>
+        </p>
+      </Page>
+    );
+  }
+
+  return <Page>{session ? <ScanHistory session={session} /> : <AuthForm next={next} />}</Page>;
 }
 
 function Page({ children }: { children: React.ReactNode }) {
@@ -72,7 +93,7 @@ function Page({ children }: { children: React.ReactNode }) {
   );
 }
 
-function AuthForm() {
+function AuthForm({ next }: { next: string | null }) {
   const supabase = getSupabaseBrowser()!;
   const [mode, setMode] = useState<"sign-in" | "sign-up">("sign-in");
   const [email, setEmail] = useState("");
@@ -87,21 +108,34 @@ function AuthForm() {
 
     const { error } =
       mode === "sign-up"
-        ? await supabase.auth.signUp({ email, password })
+        ? await supabase.auth.signUp({
+            email,
+            password,
+            // Without this, the confirmation email opens the home page.
+            options: next ? { emailRedirectTo: `${window.location.origin}/account${window.location.search}` } : undefined,
+          })
         : await supabase.auth.signInWithPassword({ email, password });
 
     setLoading(false);
     if (error) {
       setStatus(error.message);
     } else if (mode === "sign-up") {
-      setStatus("Check your email to confirm your account, then sign in.");
+      setStatus(
+        next
+          ? "Check your email to confirm your account. Its link brings you back to your report."
+          : "Check your email to confirm your account, then sign in."
+      );
     }
   }
 
   return (
     <div>
       <p style={{ color: color.soft, fontSize: 17 }}>
-        {mode === "sign-in" ? "Sign in to see your scan history." : "Create an account to save your scans."}
+        {next
+          ? "Sign in or create an account to open your report. We'll take you straight back to it."
+          : mode === "sign-in"
+            ? "Sign in to see your scan history."
+            : "Create an account to save your scans."}
       </p>
       <form onSubmit={handleSubmit} style={{ marginTop: 16 }}>
         <label htmlFor="account-email" style={labelStyle}>
@@ -180,6 +214,8 @@ function ScanHistory({ session }: { session: Session }) {
       {scans?.length === 0 && (
         <p style={{ color: color.soft }}>
           No scans yet — <Link href="/">scan a site</Link> while signed in to save it here.
+          Bought a report before signing in? Open its link again and prove you own the site, and
+          it will show up here too.
         </p>
       )}
       <div style={{ marginTop: 16 }}>
@@ -216,6 +252,133 @@ function ScanHistory({ session }: { session: Session }) {
           </Link>
         ))}
       </div>
+
+      <DangerZone session={session} />
+    </div>
+  );
+}
+
+function DangerZone({ session }: { session: Session }) {
+  const supabase = getSupabaseBrowser()!;
+  const [exportStatus, setExportStatus] = useState<string | null>(null);
+  const [confirming, setConfirming] = useState(false);
+  const [confirmText, setConfirmText] = useState("");
+  const [deleteStatus, setDeleteStatus] = useState<string | null>(null);
+  const [deleting, setDeleting] = useState(false);
+
+  async function handleExport() {
+    setExportStatus("Preparing…");
+    const res = await fetch("/api/account/export", {
+      headers: { Authorization: `Bearer ${session.access_token}` },
+    });
+    const data = await res.json();
+    if (!res.ok) {
+      setExportStatus(data.error ?? "Export failed");
+      return;
+    }
+    const blob = new Blob([JSON.stringify(data, null, 2)], { type: "application/json" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = "secscan-account-data.json";
+    a.click();
+    URL.revokeObjectURL(url);
+    setExportStatus(null);
+  }
+
+  async function handleDelete() {
+    setDeleting(true);
+    setDeleteStatus(null);
+    const res = await fetch("/api/account/delete", {
+      method: "POST",
+      headers: { Authorization: `Bearer ${session.access_token}` },
+    });
+    const data = await res.json();
+    setDeleting(false);
+    if (!res.ok) {
+      setDeleteStatus(data.error ?? "Delete failed");
+      return;
+    }
+    await supabase.auth.signOut();
+    window.location.href = "/";
+  }
+
+  return (
+    <div
+      style={{
+        marginTop: 48,
+        paddingTop: 24,
+        borderTop: `1px solid ${color.line}`,
+      }}
+    >
+      <h2 style={{ fontSize: 22, marginTop: 0 }}>Data &amp; account</h2>
+      <p>
+        <button onClick={handleExport} className="btn-link" style={{ ...linkButtonStyle, marginTop: 0 }}>
+          Download my data as JSON
+        </button>
+      </p>
+      {exportStatus && <p style={{ color: color.soft }}>{exportStatus}</p>}
+
+      <h3 style={{ color: severityColor.critical, marginTop: 32 }}>Danger zone</h3>
+      {!confirming ? (
+        <button
+          onClick={() => setConfirming(true)}
+          style={{ ...buttonStyle, background: severityColor.critical, marginTop: 8 }}
+        >
+          Delete my account
+        </button>
+      ) : (
+        <div
+          style={{
+            border: `1px solid ${severityColor.critical}`,
+            borderRadius: radius.lg,
+            padding: 16,
+            marginTop: 8,
+          }}
+        >
+          <p style={{ color: severityColor.critical }}>
+            This permanently deletes your account, your scan history, and cancels any
+            subscription on file. This cannot be undone.
+          </p>
+          <label htmlFor="delete-confirm" style={labelStyle}>
+            Type DELETE to confirm
+          </label>
+          <input
+            id="delete-confirm"
+            type="text"
+            value={confirmText}
+            onChange={(e) => setConfirmText(e.target.value)}
+            style={inputStyle}
+            placeholder="DELETE"
+          />
+          <div style={{ display: "flex", gap: 12, marginTop: 12 }}>
+            <button
+              onClick={handleDelete}
+              disabled={confirmText !== "DELETE" || deleting}
+              style={{
+                ...buttonStyle,
+                marginTop: 0,
+                background: severityColor.critical,
+                opacity: confirmText === "DELETE" && !deleting ? 1 : 0.5,
+              }}
+            >
+              {deleting ? "Deleting…" : "Permanently delete my account"}
+            </button>
+            <button
+              onClick={() => {
+                setConfirming(false);
+                setConfirmText("");
+                setDeleteStatus(null);
+              }}
+              className="btn-link"
+              style={{ ...linkButtonStyle, marginTop: 0 }}
+            >
+              Cancel
+            </button>
+          </div>
+          {deleteStatus && <p style={{ color: severityColor.critical, marginTop: 12 }}>{deleteStatus}</p>}
+        </div>
+      )}
     </div>
   );
 }
