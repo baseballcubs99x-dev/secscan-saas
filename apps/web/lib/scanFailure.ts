@@ -1,3 +1,5 @@
+import { logError } from "./errorLog";
+
 /** Why `runScan` rejected, in words for the person who pasted the link. */
 const REASONS: Record<string, { message: string; status: number }> = {
   blocked_address: {
@@ -16,10 +18,10 @@ const REASONS: Record<string, { message: string; status: number }> = {
   network: { message: "We couldn't open that page. Check the link and try again.", status: 422 },
 };
 
-export function scanFailure(error: unknown): { message: string; status: number } {
+export async function scanFailure(error: unknown): Promise<{ message: string; status: number }> {
   const code = (error as { code?: unknown } | null)?.code;
   if (typeof code === "string" && Object.hasOwn(REASONS, code)) return REASONS[code];
 
-  console.error("[scan] unexpected failure:", error);
+  await logError("scan", error);
   return { message: "We couldn't scan that site. Try again in a minute.", status: 500 };
 }
