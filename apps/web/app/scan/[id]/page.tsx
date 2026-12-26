@@ -3,8 +3,10 @@ import Link from "next/link";
 import { getScan } from "../../../lib/store";
 import { toTeaser } from "@secscan/shared/types";
 import UnlockButton from "./UnlockButton";
+import SaveAccountPrompt from "./SaveAccountPrompt";
 import FullReport from "./FullReport";
-import { severityColor } from "../../../lib/theme";
+import { SeverityCountRow } from "../../../components/report";
+import { color, contentWidth, radius, severityColor } from "../../../lib/theme";
 
 const SCAN_ID = /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
 
@@ -17,58 +19,114 @@ export default async function ScanResultsPage({ params }: { params: { id: string
 
   const { report, unlocked } = record;
   const teaser = toTeaser(report);
+  const counts: Record<string, number> = { critical: 0, high: 0, medium: 0, low: 0 };
+  for (const f of report.findings) counts[f.severity] = (counts[f.severity] ?? 0) + 1;
 
-  return (
-    <main style={{ maxWidth: 720, margin: "60px auto", fontFamily: "sans-serif" }}>
-      <p style={{ opacity: 0.6, marginBottom: 4 }}>Scan results for</p>
-      <h1 style={{ marginTop: 0, wordBreak: "break-all" }}>{report.url}</h1>
-
-      <div
-        style={{
-          padding: 20,
-          border: "1px solid #2a2d35",
-          borderRadius: 12,
-          marginTop: 24,
-        }}
-      >
-        <h2 style={{ marginTop: 0 }}>
-          {teaser.summary.totalFindings} issue
-          {teaser.summary.totalFindings === 1 ? "" : "s"} found
-        </h2>
-        <p style={{ opacity: 0.8 }}>
-          Highest severity:{" "}
-          <strong style={{ color: severityColor[teaser.summary.highestSeverity ?? ""] }}>
-            {teaser.summary.highestSeverity ?? "none"}
-          </strong>
+  if (teaser.summary.totalFindings === 0) {
+    return (
+      <main style={{ maxWidth: contentWidth, margin: "0 auto", padding: "56px 24px 96px" }}>
+        <p style={{ color: color.soft, fontSize: 16, wordBreak: "break-all" }}>{report.url}</p>
+        <h1 style={{ fontSize: "clamp(36px,5vw,52px)", margin: "8px 0 14px", letterSpacing: "-0.02em" }}>
+          No exposed keys found
+        </h1>
+        <p style={{ color: color.soft, fontSize: 18 }}>
+          We read{" "}
+          {teaser.coverage ? (
+            <>
+              {teaser.coverage.pagesChecked} page{teaser.coverage.pagesChecked === 1 ? "" : "s"} and{" "}
+              {teaser.coverage.scriptsChecked} script
+              {teaser.coverage.scriptsChecked === 1 ? "" : "s"}
+            </>
+          ) : (
+            "your site's public pages"
+          )}{" "}
+          on {new Date(report.scannedAt).toLocaleDateString(undefined, { dateStyle: "long" })}.
         </p>
-        <ul>
-          {Object.entries(teaser.summary.categoryCounts)
-            .filter(([, count]) => count > 0)
-            .map(([category, count]) => (
-              <li key={category}>
-                {category.replace(/_/g, " ")}: {count}
-              </li>
-            ))}
-        </ul>
-        {teaser.summary.totalFindings === 0 && (
-          <p style={{ opacity: 0.8 }}>
-            We looked for secret keys in the site's public code. This scan doesn't test the
-            database, API routes or logins.
+
+        <div
+          style={{
+            display: "grid",
+            gridTemplateColumns: "1fr 1fr",
+            gap: 16,
+            marginTop: 28,
+          }}
+          className="coverage-grid"
+        >
+          <div style={{ padding: 26, border: `1px solid ${color.line}`, borderRadius: radius.lg }}>
+            <h3 style={{ fontSize: 19, fontWeight: 600 }}>What we checked</h3>
+            <ul style={{ paddingLeft: 20, marginTop: 10, lineHeight: 1.8 }}>
+              <li>Your public pages</li>
+              <li>The scripts your visitors download</li>
+            </ul>
+          </div>
+          <div style={{ padding: 26, border: `1px solid ${color.line}`, borderRadius: radius.lg }}>
+            <h3 style={{ fontSize: 19, fontWeight: 600 }}>What we didn&apos;t check</h3>
+            <ul style={{ paddingLeft: 20, marginTop: 10, lineHeight: 1.8 }}>
+              <li>Your database rules</li>
+              <li>Your API routes</li>
+              <li>Your login</li>
+            </ul>
+          </div>
+        </div>
+
+        {teaser.coverage?.complete === false && (
+          <p
+            style={{
+              padding: 16,
+              border: `1px solid ${color.line}`,
+              borderRadius: radius.sm,
+              marginTop: 24,
+              color: color.soft,
+            }}
+          >
+            <strong style={{ color: color.ink }}>Partial scan.</strong> We couldn&apos;t check
+            everything on this site, so there may be problems this report doesn&apos;t show.
           </p>
         )}
-      </div>
+
+        <p style={{ marginTop: 28, fontSize: 17 }}>New code can add new leaks, so check again after big changes.</p>
+
+        <SaveAccountPrompt />
+
+        <p style={{ marginTop: 32, fontSize: 17 }}>
+          <Link href="/">← Check another site</Link>
+        </p>
+
+        <style>{`
+          @media (max-width: 640px) { .coverage-grid { grid-template-columns: minmax(0,1fr) !important; } }
+        `}</style>
+      </main>
+    );
+  }
+
+  return (
+    <main style={{ maxWidth: contentWidth, margin: "0 auto", padding: "56px 24px 96px" }}>
+      <p style={{ color: color.soft, fontSize: 16, wordBreak: "break-all" }}>{report.url}</p>
+      <h1 style={{ fontSize: "clamp(36px,5vw,52px)", margin: "8px 0 14px", letterSpacing: "-0.02em" }}>
+        {teaser.summary.totalFindings} problem{teaser.summary.totalFindings === 1 ? "" : "s"} found
+      </h1>
+      <p style={{ color: color.soft, fontSize: 18 }}>
+        {counts.critical > 0
+          ? `${counts.critical} ${counts.critical === 1 ? "is" : "are"} critical, so fix ${
+              counts.critical === 1 ? "that" : "those"
+            } today.`
+          : "Start at the top."}
+      </p>
+
+      <SeverityCountRow counts={counts} />
 
       {teaser.coverage?.complete === false && (
         <p
           style={{
             padding: 16,
-            border: "1px solid #ffc542",
-            borderRadius: 8,
-            marginTop: 16,
+            border: `1px solid ${color.line}`,
+            borderRadius: radius.sm,
+            marginBottom: 16,
+            color: color.soft,
           }}
         >
-          <strong style={{ color: "#ffc542" }}>Partial scan.</strong> We couldn't check everything on
-          this site, so there may be problems this report doesn't show.
+          <strong style={{ color: color.ink }}>Partial scan.</strong> We couldn&apos;t check
+          everything on this site, so there may be problems this report doesn&apos;t show.
         </p>
       )}
 
@@ -88,8 +146,8 @@ export default async function ScanResultsPage({ params }: { params: { id: string
               key={index}
               style={{
                 padding: 16,
-                border: "1px solid #2a2d35",
-                borderRadius: 8,
+                border: `1px solid ${color.line}`,
+                borderRadius: radius.sm,
                 marginBottom: 12,
               }}
             >
@@ -101,7 +159,7 @@ export default async function ScanResultsPage({ params }: { params: { id: string
                   still readable via view-source or by disabling CSS, which a
                   security product can't afford. This placeholder carries no
                   information about what was actually found. */}
-              <span style={{ filter: "blur(6px)", userSelect: "none" }}>
+              <span style={{ filter: "blur(6px)", userSelect: "none", color: color.soft }}>
                 Unlock the full report to see this finding's title and the exact fix.
               </span>
             </div>
@@ -111,7 +169,7 @@ export default async function ScanResultsPage({ params }: { params: { id: string
 
       {!unlocked && report.findings.length > 0 && (
         <>
-          <p style={{ opacity: 0.6, fontSize: 14, marginTop: 12 }}>
+          <p style={{ color: color.soft, fontSize: 14, marginTop: 12 }}>
             After paying, you'll need to prove you own this site (a quick tag, file or DNS
             record — most people just paste a ready-made prompt into their AI tool) before the
             full report unlocks. That's so a stranger can't pay to read another site's exposed
@@ -121,10 +179,10 @@ export default async function ScanResultsPage({ params }: { params: { id: string
         </>
       )}
 
-      <p style={{ marginTop: 32 }}>
-        <Link href="/" style={{ color: "#8ab4f8" }}>
-          ← Scan another site
-        </Link>
+      {!unlocked && <SaveAccountPrompt />}
+
+      <p style={{ marginTop: 32, fontSize: 17 }}>
+        <Link href="/">← Scan another site</Link>
       </p>
     </main>
   );
