@@ -68,6 +68,17 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: scansError.message }, { status: 500 });
   }
 
+  // Scans made before signing in have no user_id, so the delete above misses
+  // them even if this account later proved it owns the site.
+  const { error: verifiedScansError } = await supabase
+    .from("scans")
+    .delete()
+    .eq("verified_by", userId)
+    .is("user_id", null);
+  if (verifiedScansError) {
+    return NextResponse.json({ error: verifiedScansError.message }, { status: 500 });
+  }
+
   const { error: deleteUserError } = await supabase.auth.admin.deleteUser(userId);
   if (deleteUserError) {
     return NextResponse.json({ error: deleteUserError.message }, { status: 500 });

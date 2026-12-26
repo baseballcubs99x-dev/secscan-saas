@@ -1,24 +1,6 @@
 import { NextResponse } from "next/server";
-import { toTeaser, type ScanReport } from "@secscan/shared/types";
+import { shapeExportedScan } from "../../../../lib/exportScan";
 import { getSupabaseAdmin, getUserIdFromRequest } from "../../../../lib/supabase";
-
-/**
- * Shapes one scan row for export. Paying $29 unlocks a scan's findings
- * (title, detail, fixPrompt) — exporting "your own data" must not be a free
- * side door around that paywall. A locked scan gets the same teaser the
- * scan page shows (summary only, see toTeaser in @secscan/shared/types);
- * only an unlocked scan's real report goes out.
- */
-export function shapeExportedScan(row: { id: string; url: string; unlocked: boolean; created_at: string; report: unknown }) {
-  const report = row.report as ScanReport;
-  return {
-    id: row.id,
-    url: row.url,
-    unlocked: row.unlocked,
-    createdAt: row.created_at,
-    report: row.unlocked ? report : toTeaser(report),
-  };
-}
 
 /** Lets a signed-in user download their own account info + scan history as JSON. */
 export async function GET(request: Request) {
@@ -36,7 +18,7 @@ export async function GET(request: Request) {
     supabase.auth.admin.getUserById(userId),
     supabase
       .from("scans")
-      .select("id, url, unlocked, created_at, report")
+      .select("id, url, unlocked, verified_by, created_at, report")
       .eq("user_id", userId)
       .order("created_at", { ascending: false }),
   ]);
@@ -54,6 +36,6 @@ export async function GET(request: Request) {
       email: user?.user?.email ?? null,
       createdAt: user?.user?.created_at ?? null,
     },
-    scans: (scans ?? []).map(shapeExportedScan),
+    scans: (scans ?? []).map((row) => shapeExportedScan(row, userId)),
   });
 }
