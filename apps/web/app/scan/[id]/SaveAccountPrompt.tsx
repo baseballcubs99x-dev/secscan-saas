@@ -9,7 +9,8 @@ import { color, radius } from "../../../lib/theme";
  * Offers account creation only once the free result is already on screen —
  * never before it. Signing up is never required to see a scan's result
  * (see issue #52's "sign-up before the check" discussion); this is the
- * softer alternative: show the value first, then offer to save it.
+ * softer alternative: show the value first, then offer the account. It can't
+ * promise to save this scan: signing up doesn't link an earlier scan.
  */
 export default function SaveAccountPrompt() {
   const [show, setShow] = useState(false);
@@ -33,11 +34,11 @@ export default function SaveAccountPrompt() {
         color: color.soft,
       }}
     >
-      Want to find this report again later?{" "}
+      Keep this page's link to come back to this result.{" "}
       <Link href="/account" style={{ color: color.ink }}>
         Create a free account
       </Link>{" "}
-      to save it — this result stays here either way.
+      to keep your future scans in one place.
     </div>
   );
 }

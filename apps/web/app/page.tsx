@@ -5,21 +5,17 @@ import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { getSupabaseBrowser } from "../lib/supabaseBrowser";
 import { Accordion } from "../components/Accordion";
-import { marketingWidth, monoStack, fontStack, severityColor } from "../lib/theme";
+import { color, marketingWidth, monoStack, fontStack, severityColor } from "../lib/theme";
 
-/**
- * Homepage-only palette, per the design brief in
- * https://github.com/baseballcubs99x-dev/secscan-saas/pull/56 — deliberately
- * not folded into lib/theme.ts, which /scan, /account and /example still use.
- */
+/** The site's black and white theme; red is only for errors. */
 const brand = {
-  ink: "#14191F",
-  bg: "#FFFFFF",
-  surface: "#F5F7F9",
-  soft: "#485361",
-  link: "#1749BC",
-  warn: "#A32424",
-  line: "#DADFE5",
+  ink: color.ink,
+  bg: color.bg,
+  surface: color.panel,
+  soft: color.soft,
+  link: color.ink,
+  warn: severityColor.critical,
+  line: color.line,
 };
 
 function normalizeUrl(raw: string): string {
@@ -146,7 +142,7 @@ export default function Home() {
               style={{
                 display: "flex",
                 gap: 8,
-                border: `1px solid ${error ? brand.warn : "#A7B0BB"}`,
+                border: `1px solid ${error ? brand.warn : color.edge}`,
                 borderRadius: 8,
                 padding: 6,
               }}
@@ -205,7 +201,8 @@ export default function Home() {
           </form>
 
           <p style={{ marginTop: 16, fontSize: 14, lineHeight: 1.45, color: brand.soft }}>
-            Free without an account. If we find an issue, you can buy the full report for $29.
+            Free without an account. If we find an issue, you can buy the full report for $29 if you
+            can prove the site is yours.
           </p>
           <p style={{ marginTop: 6, fontSize: 14, lineHeight: 1.45, color: brand.soft }}>
             Only check sites you own or have permission to test.
@@ -330,6 +327,7 @@ export default function Home() {
                 ["Issue count and severity", "Yes", "Yes"],
                 ["Explanation and location", "—", "Yes"],
                 ["Suggested fix and AI prompt", "—", "Yes"],
+                ["Who can see it", "Anyone with the link", "Only the site's proven owner"],
                 ["Price", "Free", "$29 once"],
               ].map(([row, free, full]) => (
                 <tr key={row}>
@@ -344,7 +342,8 @@ export default function Home() {
           </table>
         </div>
         <p style={{ marginTop: 20, fontSize: 15, color: brand.soft }}>
-          You apply the changes yourself.
+          To open the full report, you sign in and prove the site is yours by adding a tag, file or
+          DNS record. We give you the text to paste into your AI tool. You apply the fixes yourself.
         </p>
         <div style={{ marginTop: 20, display: "flex", gap: 24, alignItems: "center", flexWrap: "wrap" }}>
           <Link href="/example" style={{ fontSize: 15, color: brand.link }}>
@@ -417,7 +416,7 @@ export default function Home() {
 const thStyle: CSSProperties = {
   textAlign: "left",
   padding: "10px 16px",
-  borderBottom: "2px solid #DADFE5",
+  borderBottom: `2px solid ${color.line}`,
   fontSize: 14,
   fontWeight: 650,
 };
@@ -425,14 +424,14 @@ const thStyle: CSSProperties = {
 const thRowStyle: CSSProperties = {
   textAlign: "left",
   padding: "10px 16px",
-  borderBottom: "1px solid #DADFE5",
+  borderBottom: `1px solid ${color.line}`,
   fontWeight: 500,
   fontSize: 15,
 };
 
 const tdStyle: CSSProperties = {
   padding: "10px 16px",
-  borderBottom: "1px solid #DADFE5",
+  borderBottom: `1px solid ${color.line}`,
   fontSize: 15,
 };
 
@@ -447,21 +446,21 @@ const DIFF_LINES: DiffLine[] = [
 const diffLineStyle: Record<DiffLine["type"], CSSProperties> = {
   del: { background: "#FDECEC", color: "#7A271A" },
   add: { background: "#E7F6EC", color: "#14532D" },
-  note: { color: "#485361" },
+  note: { color: color.soft },
 };
 
 const diffMarker: Record<DiffLine["type"], string> = { del: "−", add: "+", note: " " };
 
 function DiffBlock({ label, lines }: { label: string; lines: DiffLine[] }) {
   return (
-    <div style={{ border: "1px solid #DADFE5", borderRadius: 8, overflow: "hidden" }}>
+    <div style={{ border: `1px solid ${color.line}`, borderRadius: 8, overflow: "hidden" }}>
       <div
         style={{
           padding: "8px 14px",
-          borderBottom: "1px solid #DADFE5",
+          borderBottom: `1px solid ${color.line}`,
           fontFamily: monoStack,
           fontSize: 13,
-          color: "#485361",
+          color: color.soft,
         }}
       >
         {label}
@@ -485,7 +484,7 @@ const FAQ = [
   },
   {
     q: "What do you store?",
-    a: "We never log in to your site or try your passwords. We never store the key itself, only that it's exposed and where. If you create an account, we save your scan results so you can find them again.",
+    a: "We never log in to your site or try your passwords. We never store the key itself, only that it's exposed and where. We save the result of every scan, so its link keeps working. If you're signed in when you scan, it's in your account too.",
   },
   {
     q: "What does an empty result mean?",
@@ -493,7 +492,7 @@ const FAQ = [
   },
   {
     q: "What does the $29 report include?",
-    a: "What each problem is, where it is in your code, and a prompt you can paste into your AI coding tool to fix it. It's a one-time payment, not a subscription — you apply the change yourself.",
+    a: "What each problem is, where it is in your code, and a prompt you can paste into your AI coding tool to fix it. It's a one-time payment, not a subscription. You need to prove the site is yours to open it, so nobody can pay to read another site's exposed keys. You apply the changes yourself.",
   },
   {
     q: "An AI tool like Lovable already scans my app — why use this?",

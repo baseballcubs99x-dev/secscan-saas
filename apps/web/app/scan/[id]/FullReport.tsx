@@ -3,7 +3,8 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { getSupabaseBrowser } from "../../../lib/supabaseBrowser";
-import { severityColor, buttonStyle } from "../../../lib/theme";
+import { CopyAllFixesButton, FindingCard } from "../../../components/report";
+import { buttonStyle, color, monoStack, radius, severityColor } from "../../../lib/theme";
 import type { Finding, Severity } from "@secscan/shared/types";
 
 interface OwnershipInstructions {
@@ -20,8 +21,22 @@ type Access =
   | { state: "verified"; findings: Finding[] }
   | { state: "error"; message: string };
 
-const boxStyle = { padding: 16, border: "1px solid #2a2d35", borderRadius: 8, marginBottom: 12 } as const;
-const placeholderStyle = { filter: "blur(6px)", userSelect: "none" } as const;
+const boxStyle = { padding: 16, border: `1px solid ${color.line}`, borderRadius: radius.sm, marginBottom: 12 } as const;
+const placeholderStyle = { filter: "blur(6px)", userSelect: "none", color: color.soft } as const;
+/** Text to copy: a light panel, so it's readable on the white page. */
+const codeStyle = {
+  margin: "6px 0",
+  padding: 12,
+  background: color.panel,
+  border: `1px solid ${color.line}`,
+  borderRadius: radius.sm,
+  color: color.ink,
+  fontFamily: monoStack,
+  fontSize: 14,
+  lineHeight: 1.6,
+  whiteSpace: "pre-wrap",
+  overflowWrap: "anywhere",
+} as const;
 
 /**
  * Paid-but-not-yet-verified gate for the full report. A payment only proves
@@ -112,15 +127,13 @@ export default function FullReport({ scanId, url, severities }: { scanId: string
   if (access.state === "verified") {
     return (
       <div style={{ marginTop: 24 }}>
-        {access.findings.map((finding) => (
-          <div key={finding.id} style={boxStyle}>
-            <strong style={{ color: severityColor[finding.severity] }}>[{finding.severity.toUpperCase()}]</strong>{" "}
-            {finding.title}
-            <p style={{ opacity: 0.8, marginTop: 8 }}>{finding.detail}</p>
-            <pre style={{ background: "#161922", padding: 12, borderRadius: 6, whiteSpace: "pre-wrap" }}>
-              {finding.fixPrompt}
-            </pre>
+        {access.findings.length > 1 && (
+          <div style={{ marginBottom: 16 }}>
+            <CopyAllFixesButton findings={access.findings} />
           </div>
+        )}
+        {access.findings.map((finding, index) => (
+          <FindingCard key={finding.id} finding={finding} index={index} unlocked />
         ))}
       </div>
     );
@@ -144,7 +157,7 @@ export default function FullReport({ scanId, url, severities }: { scanId: string
 
       {access.state === "signed-out" && (
         <Gate title="Sign in to view your report">
-          <p style={{ opacity: 0.8 }}>
+          <p style={{ color: color.soft, margin: "8px 0" }}>
             Your payment went through — now sign in or create an account, so we can confirm you
             control {url}. (Paying didn't need one; seeing the report does, so we know who to ask
             to prove ownership.)
@@ -157,7 +170,7 @@ export default function FullReport({ scanId, url, severities }: { scanId: string
 
       {access.state === "unverified" && (
         <Gate title="Prove you own this site to see your report">
-          <p style={{ opacity: 0.8 }}>
+          <p style={{ color: color.soft, margin: "8px 0" }}>
             Your payment went through, but we still can't show the full report for {access.host} —
             it would reveal that site's exposed keys and secrets, so only its owner can unlock it.
             Add one of these (your dev or AI tool can do the first one for you), then check again.
@@ -166,7 +179,7 @@ export default function FullReport({ scanId, url, severities }: { scanId: string
           {access.instructions && (
             <div style={{ marginTop: 12 }}>
               <p style={{ opacity: 0.7, fontSize: 14, marginBottom: 4 }}>Easiest — paste into your AI tool:</p>
-              <pre style={{ background: "#161922", padding: 12, borderRadius: 6, whiteSpace: "pre-wrap", fontSize: 13 }}>
+              <pre style={codeStyle}>
                 {access.instructions.tag.prompt}
               </pre>
               <details style={{ marginTop: 8 }}>
@@ -174,11 +187,11 @@ export default function FullReport({ scanId, url, severities }: { scanId: string
                 <p style={{ fontSize: 13, opacity: 0.8, marginTop: 8 }}>
                   File at <code>{access.instructions.file.url}</code> containing:
                 </p>
-                <pre style={{ background: "#161922", padding: 12, borderRadius: 6, fontSize: 13 }}>{access.instructions.file.content}</pre>
+                <pre style={codeStyle}>{access.instructions.file.content}</pre>
                 <p style={{ fontSize: 13, opacity: 0.8 }}>
                   Or a DNS TXT record on <code>{access.instructions.dns.name}</code> with value:
                 </p>
-                <pre style={{ background: "#161922", padding: 12, borderRadius: 6, fontSize: 13 }}>{access.instructions.dns.value}</pre>
+                <pre style={codeStyle}>{access.instructions.dns.value}</pre>
               </details>
             </div>
           )}
@@ -190,7 +203,7 @@ export default function FullReport({ scanId, url, severities }: { scanId: string
 
       {access.state === "error" && (
         <Gate title="Couldn't load your report">
-          <p style={{ opacity: 0.8 }}>{access.message}</p>
+          <p style={{ color: color.soft, margin: "8px 0" }}>{access.message}</p>
           <button onClick={recheck} className="btn-primary" style={buttonStyle}>
             Try again
           </button>
@@ -202,7 +215,7 @@ export default function FullReport({ scanId, url, severities }: { scanId: string
 
 function Gate({ title, children }: { title: string; children: React.ReactNode }) {
   return (
-    <div style={{ padding: 20, border: "1px solid #2a2d35", borderRadius: 12, marginTop: 8 }}>
+    <div style={{ padding: 20, border: `1px solid ${color.line}`, borderRadius: radius.lg, marginTop: 8 }}>
       <h3 style={{ marginTop: 0 }}>{title}</h3>
       {children}
     </div>

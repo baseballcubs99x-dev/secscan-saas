@@ -1,7 +1,13 @@
 import type { ReactNode } from "react";
+import { IBM_Plex_Mono, IBM_Plex_Sans } from "next/font/google";
 import Link from "next/link";
 import { LogoLockup } from "../components/Logo";
 import { color, fontStack, marketingWidth } from "../lib/theme";
+
+// Downloaded when the site is built and served from our own domain, so a
+// visitor's browser never contacts Google and a strict security policy allows it.
+const sans = IBM_Plex_Sans({ subsets: ["latin"], weight: ["400", "500", "600", "700"], variable: "--font-sans" });
+const mono = IBM_Plex_Mono({ subsets: ["latin"], weight: ["400", "500", "600"], variable: "--font-mono" });
 
 export const metadata = {
   title: "SecScan — find what your AI-built app is leaking",
@@ -10,15 +16,7 @@ export const metadata = {
 
 export default function RootLayout({ children }: { children: ReactNode }) {
   return (
-    <html lang="en">
-      <head>
-        <link rel="preconnect" href="https://fonts.googleapis.com" />
-        <link rel="preconnect" href="https://fonts.gstatic.com" crossOrigin="" />
-        <link
-          rel="stylesheet"
-          href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500;600&display=swap"
-        />
-      </head>
+    <html lang="en" className={`${sans.variable} ${mono.variable}`}>
       <body
         style={{
           margin: 0,
@@ -108,19 +106,6 @@ export default function RootLayout({ children }: { children: ReactNode }) {
             transform: translateY(1px);
           }
           .btn-primary:disabled {
-            opacity: 0.6;
-            cursor: default;
-          }
-          .btn-invert {
-            transition: background 0.15s ease, transform 0.05s ease;
-          }
-          .btn-invert:hover:not(:disabled) {
-            background: #E8E8E8;
-          }
-          .btn-invert:active:not(:disabled) {
-            transform: translateY(1px);
-          }
-          .btn-invert:disabled {
             opacity: 0.6;
             cursor: default;
           }
