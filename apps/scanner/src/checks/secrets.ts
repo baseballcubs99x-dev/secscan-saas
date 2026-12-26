@@ -1,6 +1,6 @@
 import { pagesOf } from "../context";
 import type { Check, RawFinding } from "../context";
-import { findKnownKeys, findNamedSecrets, type SecretMatch } from "./secretsPatterns";
+import { findKnownKeys, findNamedSecrets, findPemKeys, type SecretMatch } from "./secretsPatterns";
 
 /**
  * Most distinct keys one scan reports. Real sites leak a handful; without a cap
@@ -31,6 +31,7 @@ export const checkSecrets: Check = async (ctx) => {
 
   for (const { url, body } of sources) {
     for (const secret of findKnownKeys(body)) add(secret, url);
+    for (const secret of findPemKeys(body)) add(secret, url);
   }
   // Known formats win: don't report the same value again under its name.
   const known = [...found.keys()];

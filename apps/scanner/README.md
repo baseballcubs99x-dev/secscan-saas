@@ -72,7 +72,7 @@ const report = await runScan("https://example.com");
 | Mode | What it does | When to use it |
 | --- | --- | --- |
 | passive (default) | Reads the page, up to 4 key pages it links to and their same-origin scripts, and looks for keys in them | Any public site, including the funnel's |
-| active | Also tests whether the Supabase anon key can read tables, whether API routes answer without a login, and whether login routes slow down repeated attempts | Only sites you own or have permission to test |
+| active | Also tests whether the Supabase anon key can read tables, whether API routes answer without a login, whether login routes slow down repeated attempts, whether `/.git/HEAD` or `/.env` is public, whether other sites can frame the page, whether it trusts any other site's requests, and whether it has unsafe login cookies, no HSTS header, unchecked redirects or http content on an https page | Only sites you own or have permission to test |
 
 ## Proving site ownership
 
@@ -100,15 +100,43 @@ await runVerifiedScan(request); // checks again, then runs the active scan
 - The tag must be in the `<head>` the server sends. A page can hold several
   tags, and a file several codes, one per line.
 
+## Practice site
+
+A made-up bakery site for trying the full scan without touching anyone's real
+site. The leaky version has a hole for every check that works over http. The fixed
+version is the same site done right, so anything found there is a false alarm.
+
+```bash
+npm run practice --workspace=apps/scanner             # scan both versions
+npm run practice --workspace=apps/scanner -- --serve  # open them in a browser
+```
+
+- It runs on your computer only. Every key on it is invented when it starts.
+- Each run also proves ownership with the tag, and checks that a full scan is
+  refused without it.
+- `npm test` runs it too. A new `FindingKind` fails the type check until the
+  it's listed in `PLANTED` in `src/practice/practice.ts`. The HSTS and http content
+  checks need https, so only their own tests cover them.
+- Its hosted database is a stand-in on the same computer, so the real one's
+  encryption and settings aren't tried.
+
 ## Severity
 
 | Finding | Severity |
 | --- | --- |
-| Supabase service_role, Stripe live, OpenAI or Anthropic key | critical |
+| Supabase service_role, Stripe live, OpenAI or Anthropic key, GitHub or Slack token, private key | critical |
+| Public `.env` file | critical |
 | AWS access key ID | high |
 | Supabase table readable with the anon key | high |
+| Public `.git` folder | high |
+| Any other site's origin accepted with credentials | high |
 | API route that returns data without a login | medium, "check this" |
 | No rate limiting detected on a login route | medium, "check this" |
+| Page can be framed by any other site | medium |
+| Login cookie missing `Secure` or `HttpOnly` | high |
+| Address parameter that can send visitors to any site | medium, "possible" |
+| Script, stylesheet or frame loaded over http | medium |
+| Image or media loaded over http, no HSTS header, other cookie gaps | low |
 | Random-looking value that may be a secret | medium, "possible" |
 | Stripe test key | low |
 
@@ -136,8 +164,11 @@ there.
 
 - `src/index.ts`: `runScan`
 - `src/context.ts`: the contract between the engine, the checks and scoring
-- `src/checks/`: one file per check (`secrets`, `supabase`, `routes`, `rateLimit`)
+- `src/checks/`: one file per check (`secrets`, `supabase`, `routes`, `rateLimit`,
+  `exposedFiles`, `clickjacking`, `cors`, `insecureCookies`, `hsts`,
+  `openRedirect`, `mixedContent`)
 - `src/ownership.ts`: proof that a customer controls a site
+- `src/practice/`: the practice site and its answer sheet
 - `src/scoring.ts`: severity, titles, ids and fix prompts
 - `src/command.ts` and `src/cli.ts`: the `secscan` command
 
