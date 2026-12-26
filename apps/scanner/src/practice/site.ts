@@ -3,8 +3,8 @@ import http from "node:http";
 import type { AddressInfo } from "node:net";
 
 /**
- * A made-up bakery site for trying the scanner on. The leaky version has one
- * of every hole the scanner looks for; the fixed version is the same site done
+ * A made-up bakery site for trying the scanner on. The leaky version has a hole
+ * for every check that works over http; the fixed version is the same site done
  * right, so anything reported on it is a false alarm.
  *
  * Every key, person and order here is invented. The keys are built when the
@@ -44,6 +44,15 @@ export async function startSite(version: Version, port = 0): Promise<PracticeSit
       response.end(body);
     };
     const json = (status: number, value: unknown) => send(status, "application/json", JSON.stringify(value));
+
+    // Hole: a page's scripts can read the leaky version's login cookie.
+    const cookie = "Path=/; SameSite=Lax";
+    response.setHeader("set-cookie", [
+      `bakery_session=${made("session", 24)}; ${cookie}${version === "leaky" ? "" : "; HttpOnly"}`,
+      `theme=light; ${version === "leaky" ? "Path=/" : cookie}`,
+      // Fine in both: the page's own script has to read this one.
+      `csrftoken=${made("csrf", 24)}; ${cookie}`,
+    ]);
 
     if (version === "fixed") {
       response.setHeader("content-security-policy", "frame-ancestors 'none'");
@@ -162,7 +171,15 @@ async function signIn(form) { return fetch("/api/auth/login", { method: "POST", 
 `;
 }
 
-const fixedScript = sharedScript;
+function fixedScript(): string {
+  return `${sharedScript()}
+function afterSignIn() {
+  const next = new URLSearchParams(window.location.search).get("next");
+  const page = new URL(next || "/", window.location.origin);
+  if (page.origin === window.location.origin) window.location.href = page.href;
+}
+`;
+}
 
 function leakyScript(): string {
   const { privateKey } = generateKeyPairSync("rsa", { modulusLength: 2048 });
@@ -178,6 +195,10 @@ const github = "ghp_${made("github", 36)}";
 const slack = "xoxb-${made("slack team", 12, "123456789")}-${made("slack bot", 12, "123456789")}-${made("slack", 24)}";
 const internalApiSecret = "${made("generic", 40)}";
 const serviceAccount = ${JSON.stringify({ private_key: pem })};
+function afterSignIn() {
+  const next = new URLSearchParams(window.location.search).get("next");
+  window.location.href = next;
+}
 `;
 }
 

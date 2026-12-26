@@ -105,7 +105,17 @@ export type FindingKind =
   // checks/clickjacking.ts
   | "no_clickjacking_protection"
   // checks/cors.ts
-  | "reflected_cors_origin";
+  | "reflected_cors_origin"
+  // checks/insecureCookies.ts
+  | "insecure_session_cookie"
+  | "cookie_missing_attributes"
+  // checks/hsts.ts
+  | "missing_hsts"
+  // checks/openRedirect.ts
+  | "open_redirect_pattern"
+  // checks/mixedContent.ts
+  | "mixed_content_active"
+  | "mixed_content_passive";
 
 export interface RawFinding {
   kind: FindingKind;

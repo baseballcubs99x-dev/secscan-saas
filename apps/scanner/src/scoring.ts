@@ -250,6 +250,100 @@ const RULES: Record<FindingKind, Rule> = {
     rotate: "roll the test key in the Stripe dashboard under Developers > API keys.",
     move: "Move every Stripe call that uses this key into server code (an API route) before going live. In the browser, use only the publishable key (it starts with pk_).",
   }),
+  insecure_session_cookie: {
+    severity: "high",
+    slug: "cookie",
+    title: (f) => `The '${f.subject}' cookie is missing a key security attribute`,
+    problem: (f) =>
+      `The cookie ${quote(f.subject)} looks like a session or login token, but is missing Secure and/or HttpOnly. Without Secure a browser ` +
+      "will still send it over a plain http:// connection if one is ever reached; without HttpOnly, any script on the page - including one " +
+      "slipped in through an XSS bug - can read the token outright and reuse it elsewhere.",
+    steps: () => [
+      "Find where this cookie is set and add the missing attribute(s): Secure (only sent over https), HttpOnly (JavaScript can't read it, so an XSS bug can't steal it) and SameSite=Lax or Strict. Leave out HttpOnly if the page's own script has to read the cookie, as Supabase's browser client does.",
+      "If the framework's cookie helper doesn't default to these, set them explicitly for every session/auth cookie, not just this one.",
+      "Check every other cookie the site sets for the same gap - this check only reports distinct cookie names it saw on the pages it read.",
+    ],
+    confirm: (f) =>
+      `Sign in again and check the Set-Cookie header for ${quote(f.subject)} in the browser's network tab: Secure, HttpOnly and SameSite should all be present. Then check sign-in still works.`,
+  },
+  cookie_missing_attributes: {
+    severity: "low",
+    slug: "cookie_attr",
+    title: (f) => `The '${f.subject}' cookie is missing a security attribute`,
+    problem: (f) =>
+      `The cookie ${quote(f.subject)} is missing Secure, HttpOnly and/or SameSite. These don't look as urgent here as on a session ` +
+      "cookie, but a missing SameSite still leaves the cookie open to being sent along with a cross-site request (CSRF), and a missing " +
+      "Secure or HttpOnly still weakens it over an insecure connection or in front of injected script.",
+    steps: () => [
+      "Add the missing attribute(s) where this cookie is set: Secure (https only), HttpOnly (hidden from JavaScript) and SameSite=Lax or Strict (sent only with same-site requests, cutting down CSRF).",
+      "If the cookie is read by the page's own JavaScript on purpose, keep it without HttpOnly, but still add Secure and SameSite.",
+    ],
+    confirm: (f) =>
+      `Reload the page and check the Set-Cookie header for ${quote(f.subject)} in the browser's network tab for the attribute(s) you added.`,
+  },
+  missing_hsts: {
+    severity: "low",
+    slug: "hsts",
+    title: () => "No effective Strict-Transport-Security (HSTS) header",
+    problem: (f) =>
+      `${quote(f.location ?? f.subject)} is served over https but has no Strict-Transport-Security header with a max-age of at least a ` +
+      "day. Without it, a visitor who types the plain http:// address, or follows an old http:// link, connects unencrypted first and " +
+      "can be downgraded or intercepted before ever reaching https (SSL stripping).",
+    steps: () => [
+      "Send Strict-Transport-Security: max-age=31536000 on every https response, not just the home page - set it at the framework or edge-middleware level so it can't be missed on a route.",
+      "Start with a shorter max-age (such as a day), then raise it. Add includeSubDomains only once every subdomain works over https: browsers will refuse to open the ones that don't.",
+      "Once it's been live at a high max-age for a while, consider submitting the domain to the HSTS preload list so even a visitor's first request is forced to https.",
+    ],
+    confirm: (f) =>
+      `Request ${quote(f.subject)} again and check for a Strict-Transport-Security header with max-age of at least a day (ideally a year).`,
+  },
+  open_redirect_pattern: {
+    severity: "medium",
+    slug: "redirect",
+    title: (f) => `Possible open redirect via the '${f.subject}' parameter`,
+    problem: (f) =>
+      `${quote(f.location ?? f.subject)} reads the ${quote(f.subject)} query parameter and passes it straight to a page navigation, ` +
+      "with nothing in between that looks like a check against the site's own origin or a fixed list of pages. A link built with that " +
+      "parameter pointing elsewhere starts at this site's real address and ends on another one - useful for phishing, " +
+      "and for walking off with anything appended to the real target, such as an OAuth token.",
+    steps: (f) => [
+      `Find where the ${quote(f.subject.replace(/^\?|=$/g, ""))} parameter is read and the code that navigates using it.`,
+      "Restrict the destination to a fixed, hardcoded set of pages (a lookup by key, not the raw value), or require it to be a path that starts with a single `/` and resolve it against the site's own origin before using it, rejecting anything that resolves elsewhere.",
+      "Apply the same fix anywhere else in the codebase that reads a redirect-shaped parameter and navigates with it - this check only looked at the pages and scripts it read.",
+    ],
+    confirm: (f) =>
+      `Visit the page with ${quote(f.subject)} set to an address you control and check the browser is not sent there; it should either stay put or go to a page on this site.`,
+  },
+  mixed_content_active: {
+    severity: "medium",
+    slug: "mixed",
+    title: () => "An https page loads a script, stylesheet or frame over plain http",
+    problem: (f) =>
+      `${quote(f.location ?? "")} loads a script, stylesheet or frame from the plain http address ${quote(f.subject)}. Browsers ` +
+      "block this, so that part of the page most likely doesn't work. In a browser that doesn't block it, someone on the visitor's " +
+      "network could change it on the way.",
+    steps: (f) => [
+      `Change ${quote(f.subject)} to https, or move the file onto this site's own origin.`,
+      "If the resource truly isn't available over https, replace it with one that is, or self-host it.",
+      "Check the rest of the site for the same pattern - this check only looked at the pages it read.",
+    ],
+    confirm: (f) =>
+      `Reload the page with the browser's console open and check there's no mixed-content error naming ${quote(f.subject)}.`,
+  },
+  mixed_content_passive: {
+    severity: "low",
+    slug: "mixed_passive",
+    title: () => "An https page loads an image or media file over plain http",
+    problem: (f) =>
+      `${quote(f.location ?? "")} loads an image or media file from the plain http address ${quote(f.subject)}. Depending on the ` +
+      "browser it may not load, or it may load unencrypted, where someone on the visitor's network could see or swap it.",
+    steps: (f) => [
+      `Change ${quote(f.subject)} to https, or move the file onto this site's own origin.`,
+      "Check the rest of the site for the same pattern - this check only looked at the pages it read.",
+    ],
+    confirm: (f) =>
+      `Reload the page with the browser's console open and check there's no mixed-content warning naming ${quote(f.subject)}.`,
+  },
 };
 
 const SEVERITY_ORDER: Severity[] = ["critical", "high", "medium", "low"];

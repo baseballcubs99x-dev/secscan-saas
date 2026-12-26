@@ -131,6 +131,48 @@ const EXPECTED: Record<
     subject: "Stripe test key",
     title: "Stripe test secret key exposed in client bundle",
   },
+  insecure_session_cookie: {
+    category: "other",
+    severity: "high",
+    id: "other:cookie:1",
+    subject: "session_id",
+    title: "The 'session_id' cookie is missing a key security attribute",
+  },
+  cookie_missing_attributes: {
+    category: "other",
+    severity: "low",
+    id: "other:cookie_attr:1",
+    subject: "_ga",
+    title: "The '_ga' cookie is missing a security attribute",
+  },
+  missing_hsts: {
+    category: "other",
+    severity: "low",
+    id: "other:hsts:1",
+    subject: "https://app.test/",
+    title: "No effective Strict-Transport-Security (HSTS) header",
+  },
+  open_redirect_pattern: {
+    category: "other",
+    severity: "medium",
+    id: "other:redirect:1",
+    subject: "?redirect=",
+    title: "Possible open redirect via the '?redirect=' parameter",
+  },
+  mixed_content_active: {
+    category: "other",
+    severity: "medium",
+    id: "other:mixed:1",
+    subject: "http://cdn.example.com/app.js",
+    title: "An https page loads a script, stylesheet or frame over plain http",
+  },
+  mixed_content_passive: {
+    category: "other",
+    severity: "low",
+    id: "other:mixed_passive:1",
+    subject: "http://cdn.example.com/logo.png",
+    title: "An https page loads an image or media file over plain http",
+  },
 };
 const KINDS = Object.keys(EXPECTED) as FindingKind[];
 
@@ -173,9 +215,9 @@ test("sorts most severe first", () => {
   const severities = scoreFindings([...KINDS].reverse().map((k) => raw(k))).map((f) => f.severity);
   assert.deepEqual(severities, [
     ...Array(8).fill("critical"),
-    ...Array(4).fill("high"),
-    ...Array(4).fill("medium"),
-    "low",
+    ...Array(5).fill("high"),
+    ...Array(6).fill("medium"),
+    ...Array(4).fill("low"),
   ]);
 });
 
