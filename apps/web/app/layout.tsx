@@ -1,6 +1,12 @@
 import type { ReactNode } from "react";
 import Link from "next/link";
 
+// A nonce-based CSP (middleware.ts) needs Next to tag its own injected
+// <script> tags with a per-request nonce, which only happens for
+// dynamically rendered pages — a statically prerendered page is built once
+// and can't know the nonce for whoever requests it later.
+export const dynamic = "force-dynamic";
+
 export const metadata = {
   title: "SecScan — find what your AI-built app is leaking",
   description: "Paste a URL, get a severity-ranked security report in 15 seconds.",
