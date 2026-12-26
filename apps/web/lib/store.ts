@@ -82,6 +82,10 @@ export async function updateScanReport(id: string, report: ScanReport): Promise<
  * verifyOwnership first succeeds and compares `verifiedBy` to the caller
  * on every later request, rather than treating "verified at all" as
  * verified for everyone.
+ *
+ * Also puts the scan in that account's history if it isn't in anyone's yet:
+ * most people scan and pay before they have an account, and would otherwise
+ * see "No scans yet" right after buying a report.
  */
 export async function recordOwnershipVerified(id: string, userId: string): Promise<boolean> {
   const supabase = getSupabaseAdmin();
@@ -91,11 +95,19 @@ export async function recordOwnershipVerified(id: string, userId: string): Promi
       .update({ verified_by: userId }, { count: "exact" })
       .eq("id", id);
     if (error) throw new Error(`recordOwnershipVerified failed: ${error.message}`);
+    const { error: claimError } = await supabase
+      .from("scans")
+      .update({ user_id: userId })
+      .eq("id", id)
+      .is("user_id", null);
+    // Only the history is affected, so don't keep them from their report.
+    if (claimError) console.error("[store] couldn't add the scan to the account:", claimError.message);
     return (count ?? 0) > 0;
   }
   const record = memoryScans.get(id);
   if (!record) return false;
   record.verifiedBy = userId;
+  record.userId ??= userId;
   return true;
 }
 
