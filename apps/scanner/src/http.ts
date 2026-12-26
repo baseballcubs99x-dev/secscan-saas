@@ -243,7 +243,7 @@ export function createHttpClient(options: HttpClientOptions = {}): HttpClient {
         throw new ScanHttpError("robots_disallowed", `${url.hostname}'s robots.txt doesn't allow this request.`);
       }
       const { redirect, ...response } = await send(url, current, maxBodyBytes);
-      if (!redirect) return { url: url.href, ...response };
+      if (!redirect || request.followRedirects === false) return { url: url.href, ...response };
       if (hops === MAX_REDIRECTS) {
         throw new ScanHttpError("network", `${url.hostname} redirected too many times.`);
       }

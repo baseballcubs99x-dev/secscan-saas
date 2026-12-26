@@ -18,6 +18,8 @@ export interface HttpRequest {
   method?: "GET" | "HEAD" | "POST";
   headers?: Record<string, string>;
   body?: string;
+  /** False returns a redirect as it is, so the request can't reach another site. */
+  followRedirects?: boolean;
 }
 
 export interface HttpResponse {
@@ -87,13 +89,33 @@ export type FindingKind =
   | "stripe_test_key"
   | "supabase_service_role"
   | "aws_access_key"
+  | "github_token"
+  | "slack_token"
+  | "private_key_pem"
   | "generic_secret"
   // checks/supabase.ts
   | "supabase_table_readable"
   // checks/routes.ts
   | "unauthenticated_route"
   // checks/rateLimit.ts
-  | "no_rate_limit";
+  | "no_rate_limit"
+  // checks/exposedFiles.ts
+  | "exposed_git_directory"
+  | "exposed_env_file"
+  // checks/clickjacking.ts
+  | "no_clickjacking_protection"
+  // checks/cors.ts
+  | "reflected_cors_origin"
+  // checks/insecureCookies.ts
+  | "insecure_session_cookie"
+  | "cookie_missing_attributes"
+  // checks/hsts.ts
+  | "missing_hsts"
+  // checks/openRedirect.ts
+  | "open_redirect_pattern"
+  // checks/mixedContent.ts
+  | "mixed_content_active"
+  | "mixed_content_passive";
 
 export interface RawFinding {
   kind: FindingKind;

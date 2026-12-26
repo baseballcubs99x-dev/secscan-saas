@@ -38,7 +38,7 @@ function leakedKey(options: {
   return {
     severity,
     slug,
-    title: () => `${name} exposed in client bundle`,
+    title: () => `${name[0].toUpperCase()}${name.slice(1)} exposed in client bundle`,
     problem: (f) =>
       `A string that looks like ${/^[aeio]/i.test(name) ? "an" : "a"} ${name} (reported as ${quote(f.subject)}) is in JavaScript that every visitor downloads. ${risk}`,
     steps: () => [
@@ -95,6 +95,92 @@ const RULES: Record<FindingKind, Rule> = {
     rotate:
       "in AWS IAM, create a new access key, deactivate and then delete the old one, and review recent activity in CloudTrail.",
     move: "Check whether the matching secret access key is in client code too. Move every AWS call into server code; for browser uploads, have the server create short-lived presigned URLs.",
+  }),
+  exposed_git_directory: {
+    severity: "high",
+    slug: "git",
+    title: () => "The .git folder is publicly readable",
+    problem: (f) =>
+      `The site's .git folder answers requests directly at ${quote(f.subject)}, exposing the full commit history - ` +
+      "including anything ever committed, even a secret that was later removed.",
+    steps: () => [
+      "Tell me to rotate any secret that has ever been committed, even if it isn't in the code today - deleting it later doesn't remove it from history.",
+      "Block /.git/ at the web server or CDN (a 403, not a redirect), and confirm the deploy process never copies the .git folder into the public build output.",
+      "Check the deploy pipeline for how this happened - usually the build's output directory is the repo root instead of a dedicated build folder.",
+    ],
+    confirm: () =>
+      "Request /.git/HEAD again from a browser or curl and check that it now returns 403 or 404, not the file's contents.",
+  },
+  exposed_env_file: {
+    severity: "critical",
+    slug: "env",
+    title: () => "The .env file is publicly readable",
+    problem: (f) =>
+      `The site's .env file answers requests directly at ${quote(f.subject)}. These almost always hold live secrets ` +
+      "(database connection strings, API keys) in plain text, readable by anyone.",
+    steps: () => [
+      "Tell me to rotate every secret that file contains - treat all of them as already public.",
+      "Block .env at the web server or CDN (a 403, not a redirect), and confirm it isn't copied into the deployed build output.",
+      "Add .env to .gitignore if it isn't already, so it can't be committed and redeployed from source control by mistake.",
+    ],
+    confirm: () =>
+      "Request /.env again from a browser or curl and check that it now returns 403 or 404, not the file's contents.",
+  },
+  no_clickjacking_protection: {
+    severity: "medium",
+    slug: "frame",
+    title: () => "The page can be loaded in a frame by any other site",
+    problem: (f) =>
+      `${quote(f.subject)} sent no X-Frame-Options header or CSP frame-ancestors directive that stops other sites from framing it. ` +
+      "Another site can load it inside an invisible or disguised frame and trick a visitor into clicking something they didn't mean to (clickjacking).",
+    steps: () => [
+      "Send X-Frame-Options: DENY (or SAMEORIGIN if the site legitimately frames its own pages), or add frame-ancestors 'none' (or 'self') to the Content-Security-Policy header, on every page - not just the home page.",
+      "If the site is meant to be embedded by specific partner sites, use frame-ancestors with their exact origins instead of DENY.",
+      "Set it at the framework or edge-middleware level so new pages inherit it automatically, rather than per-route.",
+    ],
+    confirm: (f) =>
+      `Request ${quote(f.subject)} again and check for X-Frame-Options or a CSP with frame-ancestors in the response headers. Then try loading the page inside an <iframe> on a different origin and confirm the browser blocks it.`,
+  },
+  reflected_cors_origin: {
+    severity: "high",
+    slug: "cors",
+    title: () => "Other websites may be able to read this page as a signed-in visitor",
+    problem: (f) =>
+      `A request to ${quote(f.subject)} with an unrelated Origin header got it reflected straight back in ` +
+      "Access-Control-Allow-Origin, together with Access-Control-Allow-Credentials: true. The origin isn't " +
+      "checked against an allow-list - it's just copied back - so another website may be able to read this response " +
+      "using the visitor's own session, unless the login cookie is SameSite=Lax or Strict.",
+    steps: () => [
+      "Replace the reflect-the-origin logic with a fixed allow-list of real front-end origins, and send Access-Control-Allow-Credentials: true only for an origin on that list.",
+      "For every other origin, either omit Access-Control-Allow-Origin entirely or send a fixed value with no credentials - never echo the request's Origin header unchecked.",
+      "Check every other route for the same reflect-and-allow-credentials pattern, not just this one.",
+    ],
+    confirm: (f) =>
+      `Send a request to ${quote(f.subject)} with Origin set to a domain you don't control and check that Access-Control-Allow-Origin is no longer that same value, or that credentials are no longer allowed for it. Then check that the real front end's own requests still work.`,
+  },
+  github_token: leakedKey({
+    severity: "critical",
+    slug: "github",
+    name: "GitHub token",
+    risk: "Anyone holding it may be able to read or change private repositories, or do anything else the token's own scopes allow.",
+    rotate: "revoke the token in GitHub (Settings > Developer settings > Personal access tokens) and issue a new one with only the scopes you need.",
+    move: "Move every GitHub API call into server code (an API route) that checks who the user is first. In the browser, never hold a token with repo access.",
+  }),
+  slack_token: leakedKey({
+    severity: "critical",
+    slug: "slack",
+    name: "Slack token",
+    risk: "Anyone holding it may be able to read messages, post as the app, or do anything else the token's scopes allow in that workspace.",
+    rotate: "revoke the token and reinstall the app in your Slack workspace's App Management settings to issue a new one.",
+    move: "Move every Slack API call into server code (an API route). In the browser, never hold a bot or user token directly.",
+  }),
+  private_key_pem: leakedKey({
+    severity: "critical",
+    slug: "pem",
+    name: "private key",
+    risk: "Anyone holding it can decrypt traffic, sign requests, or authenticate as whatever service or account this key belongs to (a TLS certificate, a GCP/Firebase service account, an SSH key, and more all use this same format).",
+    rotate: "generate a new key pair and revoke the old one wherever it was issued (your cloud provider, certificate authority, or SSH host) before doing anything else.",
+    move: "Move whatever uses this key into server code that never ships to a browser. Check how it ended up in a page or script bundle - a misconfigured service-account file is a common cause.",
   }),
   supabase_table_readable: {
     severity: "high",
@@ -164,6 +250,100 @@ const RULES: Record<FindingKind, Rule> = {
     rotate: "roll the test key in the Stripe dashboard under Developers > API keys.",
     move: "Move every Stripe call that uses this key into server code (an API route) before going live. In the browser, use only the publishable key (it starts with pk_).",
   }),
+  insecure_session_cookie: {
+    severity: "high",
+    slug: "cookie",
+    title: (f) => `The '${f.subject}' cookie is missing a key security attribute`,
+    problem: (f) =>
+      `The cookie ${quote(f.subject)} looks like a session or login token, but is missing Secure and/or HttpOnly. Without Secure a browser ` +
+      "will still send it over a plain http:// connection if one is ever reached; without HttpOnly, any script on the page - including one " +
+      "slipped in through an XSS bug - can read the token outright and reuse it elsewhere.",
+    steps: () => [
+      "Find where this cookie is set and add the missing attribute(s): Secure (only sent over https), HttpOnly (JavaScript can't read it, so an XSS bug can't steal it) and SameSite=Lax or Strict. Leave out HttpOnly if the page's own script has to read the cookie, as Supabase's browser client does.",
+      "If the framework's cookie helper doesn't default to these, set them explicitly for every session/auth cookie, not just this one.",
+      "Check every other cookie the site sets for the same gap - this check only reports distinct cookie names it saw on the pages it read.",
+    ],
+    confirm: (f) =>
+      `Sign in again and check the Set-Cookie header for ${quote(f.subject)} in the browser's network tab: Secure, HttpOnly and SameSite should all be present. Then check sign-in still works.`,
+  },
+  cookie_missing_attributes: {
+    severity: "low",
+    slug: "cookie_attr",
+    title: (f) => `The '${f.subject}' cookie is missing a security attribute`,
+    problem: (f) =>
+      `The cookie ${quote(f.subject)} is missing Secure, HttpOnly and/or SameSite. These don't look as urgent here as on a session ` +
+      "cookie, but a missing SameSite still leaves the cookie open to being sent along with a cross-site request (CSRF), and a missing " +
+      "Secure or HttpOnly still weakens it over an insecure connection or in front of injected script.",
+    steps: () => [
+      "Add the missing attribute(s) where this cookie is set: Secure (https only), HttpOnly (hidden from JavaScript) and SameSite=Lax or Strict (sent only with same-site requests, cutting down CSRF).",
+      "If the cookie is read by the page's own JavaScript on purpose, keep it without HttpOnly, but still add Secure and SameSite.",
+    ],
+    confirm: (f) =>
+      `Reload the page and check the Set-Cookie header for ${quote(f.subject)} in the browser's network tab for the attribute(s) you added.`,
+  },
+  missing_hsts: {
+    severity: "low",
+    slug: "hsts",
+    title: () => "No effective Strict-Transport-Security (HSTS) header",
+    problem: (f) =>
+      `${quote(f.location ?? f.subject)} is served over https but has no Strict-Transport-Security header with a max-age of at least a ` +
+      "day. Without it, a visitor who types the plain http:// address, or follows an old http:// link, connects unencrypted first and " +
+      "can be downgraded or intercepted before ever reaching https (SSL stripping).",
+    steps: () => [
+      "Send Strict-Transport-Security: max-age=31536000 on every https response, not just the home page - set it at the framework or edge-middleware level so it can't be missed on a route.",
+      "Start with a shorter max-age (such as a day), then raise it. Add includeSubDomains only once every subdomain works over https: browsers will refuse to open the ones that don't.",
+      "Once it's been live at a high max-age for a while, consider submitting the domain to the HSTS preload list so even a visitor's first request is forced to https.",
+    ],
+    confirm: (f) =>
+      `Request ${quote(f.subject)} again and check for a Strict-Transport-Security header with max-age of at least a day (ideally a year).`,
+  },
+  open_redirect_pattern: {
+    severity: "medium",
+    slug: "redirect",
+    title: (f) => `Possible open redirect via the '${f.subject}' parameter`,
+    problem: (f) =>
+      `${quote(f.location ?? f.subject)} reads the ${quote(f.subject)} query parameter and passes it straight to a page navigation, ` +
+      "with nothing in between that looks like a check against the site's own origin or a fixed list of pages. A link built with that " +
+      "parameter pointing elsewhere starts at this site's real address and ends on another one - useful for phishing, " +
+      "and for walking off with anything appended to the real target, such as an OAuth token.",
+    steps: (f) => [
+      `Find where the ${quote(f.subject.replace(/^\?|=$/g, ""))} parameter is read and the code that navigates using it.`,
+      "Restrict the destination to a fixed, hardcoded set of pages (a lookup by key, not the raw value), or require it to be a path that starts with a single `/` and resolve it against the site's own origin before using it, rejecting anything that resolves elsewhere.",
+      "Apply the same fix anywhere else in the codebase that reads a redirect-shaped parameter and navigates with it - this check only looked at the pages and scripts it read.",
+    ],
+    confirm: (f) =>
+      `Visit the page with ${quote(f.subject)} set to an address you control and check the browser is not sent there; it should either stay put or go to a page on this site.`,
+  },
+  mixed_content_active: {
+    severity: "medium",
+    slug: "mixed",
+    title: () => "An https page loads a script, stylesheet or frame over plain http",
+    problem: (f) =>
+      `${quote(f.location ?? "")} loads a script, stylesheet or frame from the plain http address ${quote(f.subject)}. Browsers ` +
+      "block this, so that part of the page most likely doesn't work. In a browser that doesn't block it, someone on the visitor's " +
+      "network could change it on the way.",
+    steps: (f) => [
+      `Change ${quote(f.subject)} to https, or move the file onto this site's own origin.`,
+      "If the resource truly isn't available over https, replace it with one that is, or self-host it.",
+      "Check the rest of the site for the same pattern - this check only looked at the pages it read.",
+    ],
+    confirm: (f) =>
+      `Reload the page with the browser's console open and check there's no mixed-content error naming ${quote(f.subject)}.`,
+  },
+  mixed_content_passive: {
+    severity: "low",
+    slug: "mixed_passive",
+    title: () => "An https page loads an image or media file over plain http",
+    problem: (f) =>
+      `${quote(f.location ?? "")} loads an image or media file from the plain http address ${quote(f.subject)}. Depending on the ` +
+      "browser it may not load, or it may load unencrypted, where someone on the visitor's network could see or swap it.",
+    steps: (f) => [
+      `Change ${quote(f.subject)} to https, or move the file onto this site's own origin.`,
+      "Check the rest of the site for the same pattern - this check only looked at the pages it read.",
+    ],
+    confirm: (f) =>
+      `Reload the page with the browser's console open and check there's no mixed-content warning naming ${quote(f.subject)}.`,
+  },
 };
 
 const SEVERITY_ORDER: Severity[] = ["critical", "high", "medium", "low"];

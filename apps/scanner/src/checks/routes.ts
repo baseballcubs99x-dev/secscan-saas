@@ -54,7 +54,7 @@ export const checkRoutes: Check = async (ctx) => {
  * Where relative paths lead: the page's origin after redirects. Null if the
  * redirect left the site that was opted in (http->https and www are fine).
  */
-function scannedOrigin(ctx: ScanContext): string | null {
+export function scannedOrigin(ctx: ScanContext): string | null {
   const page = parseUrl(ctx.page.url) ?? ctx.target;
   const bare = (host: string) => host.replace(/^www\./, "");
   return bare(page.hostname) === bare(ctx.target.hostname) ? page.origin : null;

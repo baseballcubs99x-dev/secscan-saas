@@ -14,7 +14,7 @@ export interface Finding {
   id: string; // stable id, e.g. "exposed_secret:openai:1"
   category: FindingCategory;
   severity: Severity;
-  title: string; // human-readable, shown in free + paid tiers
+  title: string; // human-readable; paid-tier only - the free view shows severity and category counts, never a finding's title (see toTeaser and PR #22)
   /** Never the raw secret. Truncate/mask before this ever leaves the scanner. */
   detail: string;
   /** Copy-paste prompt the founder can feed back into Cursor/Lovable/etc. */

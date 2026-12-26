@@ -8,5 +8,6 @@ build/
 *.log
 .DS_Store
 next-env.d.ts
+*.tsbuildinfo
 # funnel send history: contains founders' email addresses
 apps/funnel/.data/
