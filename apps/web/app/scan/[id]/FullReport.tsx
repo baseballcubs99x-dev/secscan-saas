@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
+import { signInLink } from "../../../lib/returnTo";
 import { getSupabaseBrowser } from "../../../lib/supabaseBrowser";
 import { CopyAllFixesButton, FindingCard } from "../../../components/report";
 import { buttonStyle, color, monoStack, radius, severityColor } from "../../../lib/theme";
@@ -162,7 +163,7 @@ export default function FullReport({ scanId, url, severities }: { scanId: string
             control {url}. (Paying didn't need one; seeing the report does, so we know who to ask
             to prove ownership.)
           </p>
-          <Link href="/account" style={{ ...buttonStyle, display: "inline-block", textDecoration: "none" }}>
+          <Link href={signInLink(scanId)} style={{ ...buttonStyle, display: "inline-block", textDecoration: "none" }}>
             Sign in or create an account
           </Link>
         </Gate>

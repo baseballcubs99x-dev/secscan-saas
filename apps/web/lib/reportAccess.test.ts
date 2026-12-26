@@ -3,7 +3,7 @@ import { randomUUID } from "node:crypto";
 import { test } from "node:test";
 import mockReport from "@secscan/shared/mock-report.json";
 import type { ScanReport } from "@secscan/shared/types";
-import { saveScan, unlockScan, recordOwnershipVerified } from "./store";
+import { getScan, saveScan, unlockScan, recordOwnershipVerified } from "./store";
 import { getUnlockedReport } from "./reportAccess";
 import type { ReportAccessDeps } from "./reportAccess";
 
@@ -170,4 +170,23 @@ test("unknown scan id: 404, before any ownership check", async () => {
   });
   assert.equal(result.status, 404);
   assert.equal(checked, false);
+});
+
+test("proving ownership adds a scan made before signing in to that account's history", async () => {
+  const id = await seedScan({ unlocked: true });
+  assert.equal((await getScan(id))?.userId, undefined);
+
+  await getUnlockedReport(request(), id, depsFor(STRANGER, false));
+  assert.equal((await getScan(id))?.userId, undefined, "opening the report without proof doesn't claim it");
+
+  assert.equal((await getUnlockedReport(request(), id, depsFor(OWNER, true))).status, 200);
+  assert.equal((await getScan(id))?.userId, OWNER);
+});
+
+test("proving ownership never takes a scan out of another account's history", async () => {
+  const id = randomUUID();
+  await saveScan(id, { ...(mockReport as ScanReport), scannedAt: new Date().toISOString() }, STRANGER);
+  await unlockScan(id);
+  assert.equal((await getUnlockedReport(request(), id, depsFor(OWNER, true))).status, 200);
+  assert.equal((await getScan(id))?.userId, STRANGER);
 });
