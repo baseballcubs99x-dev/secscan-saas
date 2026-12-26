@@ -207,6 +207,133 @@ function ScanHistory({ session }: { session: Session }) {
           </div>
         </Link>
       ))}
+
+      <DangerZone session={session} />
+    </div>
+  );
+}
+
+function DangerZone({ session }: { session: Session }) {
+  const supabase = getSupabaseBrowser()!;
+  const [exportStatus, setExportStatus] = useState<string | null>(null);
+  const [confirming, setConfirming] = useState(false);
+  const [confirmText, setConfirmText] = useState("");
+  const [deleteStatus, setDeleteStatus] = useState<string | null>(null);
+  const [deleting, setDeleting] = useState(false);
+
+  async function handleExport() {
+    setExportStatus("Preparing…");
+    const res = await fetch("/api/account/export", {
+      headers: { Authorization: `Bearer ${session.access_token}` },
+    });
+    const data = await res.json();
+    if (!res.ok) {
+      setExportStatus(data.error ?? "Export failed");
+      return;
+    }
+    const blob = new Blob([JSON.stringify(data, null, 2)], { type: "application/json" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = "secscan-account-data.json";
+    a.click();
+    URL.revokeObjectURL(url);
+    setExportStatus(null);
+  }
+
+  async function handleDelete() {
+    setDeleting(true);
+    setDeleteStatus(null);
+    const res = await fetch("/api/account/delete", {
+      method: "POST",
+      headers: { Authorization: `Bearer ${session.access_token}` },
+    });
+    const data = await res.json();
+    setDeleting(false);
+    if (!res.ok) {
+      setDeleteStatus(data.error ?? "Delete failed");
+      return;
+    }
+    await supabase.auth.signOut();
+    window.location.href = "/";
+  }
+
+  return (
+    <div
+      style={{
+        marginTop: 48,
+        paddingTop: 24,
+        borderTop: "1px solid #2a2d35",
+      }}
+    >
+      <h2>Data &amp; account</h2>
+      <p style={{ opacity: 0.8 }}>
+        <button onClick={handleExport} className="btn-link" style={{ ...linkButtonStyle, marginTop: 0 }}>
+          Download my data as JSON
+        </button>
+      </p>
+      {exportStatus && <p style={{ opacity: 0.7 }}>{exportStatus}</p>}
+
+      <h3 style={{ color: "#ff4d4f", marginTop: 32 }}>Danger zone</h3>
+      {!confirming ? (
+        <button
+          onClick={() => setConfirming(true)}
+          style={{ ...buttonStyle, background: "#ff4d4f", marginTop: 8 }}
+        >
+          Delete my account
+        </button>
+      ) : (
+        <div
+          style={{
+            border: "1px solid #ff4d4f",
+            borderRadius: 8,
+            padding: 16,
+            marginTop: 8,
+          }}
+        >
+          <p style={{ color: "#ff4d4f" }}>
+            This permanently deletes your account, your scan history, and cancels any
+            subscription on file. This cannot be undone.
+          </p>
+          <label htmlFor="delete-confirm" style={labelStyle}>
+            Type DELETE to confirm
+          </label>
+          <input
+            id="delete-confirm"
+            type="text"
+            value={confirmText}
+            onChange={(e) => setConfirmText(e.target.value)}
+            style={inputStyle}
+            placeholder="DELETE"
+          />
+          <div style={{ display: "flex", gap: 12, marginTop: 12 }}>
+            <button
+              onClick={handleDelete}
+              disabled={confirmText !== "DELETE" || deleting}
+              style={{
+                ...buttonStyle,
+                marginTop: 0,
+                background: "#ff4d4f",
+                opacity: confirmText === "DELETE" && !deleting ? 1 : 0.5,
+              }}
+            >
+              {deleting ? "Deleting…" : "Permanently delete my account"}
+            </button>
+            <button
+              onClick={() => {
+                setConfirming(false);
+                setConfirmText("");
+                setDeleteStatus(null);
+              }}
+              className="btn-link"
+              style={{ ...linkButtonStyle, marginTop: 0 }}
+            >
+              Cancel
+            </button>
+          </div>
+          {deleteStatus && <p style={{ color: "#ff4d4f", marginTop: 12 }}>{deleteStatus}</p>}
+        </div>
+      )}
     </div>
   );
 }
