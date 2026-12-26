@@ -108,6 +108,11 @@ export const tryTakeDeepenSlot = createLimiter({
   windowMs: 10 * 60_000,
 });
 
+/** Gives back the slot a request just took, for one that was refused before any scan ran. */
+export function releaseDeepenSlot(key: string): void {
+  bucketFor("deepen").get(key)?.pop();
+}
+
 /**
  * /api/scan/[id]/rescan: strict, same cost profile as deepen (another real
  * active scan), so it gets the same tight budget.

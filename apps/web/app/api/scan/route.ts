@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { randomUUID } from "crypto";
 import { runScan } from "@secscan/scanner";
+import { tryTakeScanSlot, visitorKey } from "../../../lib/rateLimit";
 import { scanFailure } from "../../../lib/scanFailure";
 import { saveScan } from "../../../lib/store";
 import { getUserIdFromRequest } from "../../../lib/supabase";
@@ -11,6 +12,14 @@ export const maxDuration = 60;
 export async function POST(request: Request) {
   const body = await request.json().catch(() => null);
   const url = body?.url;
+
+  const waitMs = tryTakeScanSlot(visitorKey(request));
+  if (waitMs > 0) {
+    return NextResponse.json(
+      { error: "You've started a lot of scans. Wait a minute, then try again." },
+      { status: 429, headers: { "Retry-After": String(Math.ceil(waitMs / 1000)) } }
+    );
+  }
 
   if (!url || typeof url !== "string") {
     return NextResponse.json({ error: "Missing url" }, { status: 400 });
