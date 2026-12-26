@@ -2,7 +2,9 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import type { Session } from "@supabase/supabase-js";
+import { returnPath } from "../../lib/returnTo";
 import { getSupabaseBrowser } from "../../lib/supabaseBrowser";
 import { severityColor, inputStyle, labelStyle, buttonStyle, linkButtonStyle } from "../../lib/theme";
 
@@ -19,9 +21,12 @@ export default function AccountPage() {
   const supabase = getSupabaseBrowser();
   const [session, setSession] = useState<Session | null>(null);
   const [checkedSession, setCheckedSession] = useState(false);
+  const [next, setNext] = useState<string | null>(null);
+  const router = useRouter();
 
   useEffect(() => {
     if (!supabase) return;
+    setNext(returnPath(window.location.search));
     supabase.auth.getSession().then(({ data }) => {
       setSession(data.session);
       setCheckedSession(true);
@@ -31,6 +36,12 @@ export default function AccountPage() {
     });
     return () => listener.subscription.unsubscribe();
   }, [supabase]);
+
+  // Someone who came here to open a report they paid for goes back to it as
+  // soon as they're signed in, including from the link in the confirmation email.
+  useEffect(() => {
+    if (session && next) router.replace(next);
+  }, [session, next, router]);
 
   if (!supabase) {
     return (
@@ -48,7 +59,17 @@ export default function AccountPage() {
     );
   }
 
-  return <Page>{session ? <ScanHistory session={session} /> : <AuthForm />}</Page>;
+  if (session && next) {
+    return (
+      <Page>
+        <p>
+          Opening your report… <Link href={next}>Open it now</Link>
+        </p>
+      </Page>
+    );
+  }
+
+  return <Page>{session ? <ScanHistory session={session} /> : <AuthForm next={next} />}</Page>;
 }
 
 function Page({ children }: { children: React.ReactNode }) {
@@ -65,7 +86,7 @@ function Page({ children }: { children: React.ReactNode }) {
   );
 }
 
-function AuthForm() {
+function AuthForm({ next }: { next: string | null }) {
   const supabase = getSupabaseBrowser()!;
   const [mode, setMode] = useState<"sign-in" | "sign-up">("sign-in");
   const [email, setEmail] = useState("");
@@ -80,21 +101,34 @@ function AuthForm() {
 
     const { error } =
       mode === "sign-up"
-        ? await supabase.auth.signUp({ email, password })
+        ? await supabase.auth.signUp({
+            email,
+            password,
+            // Without this, the confirmation email opens the home page.
+            options: next ? { emailRedirectTo: `${window.location.origin}/account${window.location.search}` } : undefined,
+          })
         : await supabase.auth.signInWithPassword({ email, password });
 
     setLoading(false);
     if (error) {
       setStatus(error.message);
     } else if (mode === "sign-up") {
-      setStatus("Check your email to confirm your account, then sign in.");
+      setStatus(
+        next
+          ? "Check your email to confirm your account. Its link brings you back to your report."
+          : "Check your email to confirm your account, then sign in."
+      );
     }
   }
 
   return (
     <div>
       <p style={{ opacity: 0.8 }}>
-        {mode === "sign-in" ? "Sign in to see your scan history." : "Create an account to save your scans."}
+        {next
+          ? "Sign in or create an account to open your report. We'll take you straight back to it."
+          : mode === "sign-in"
+            ? "Sign in to see your scan history."
+            : "Create an account to save your scans."}
       </p>
       <form onSubmit={handleSubmit}>
         <label htmlFor="account-email" style={labelStyle}>
@@ -173,6 +207,8 @@ function ScanHistory({ session }: { session: Session }) {
       {scans?.length === 0 && (
         <p style={{ opacity: 0.6 }}>
           No scans yet — <Link href="/">scan a site</Link> while signed in to save it here.
+          Bought a report before signing in? Open its link again and prove you own the site, and
+          it will show up here too.
         </p>
       )}
       {scans?.map((scan) => (
