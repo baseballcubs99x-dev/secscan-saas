@@ -2,7 +2,7 @@ import type Stripe from "stripe";
 import { NextResponse } from "next/server";
 import { unlockScan } from "../../../../lib/store";
 import { getStripe } from "../../../../lib/stripe";
-import { logError } from "../../../../lib/errorLog";
+import { reportMissedReport } from "../../../../lib/missedReportAlert";
 
 export interface WebhookDeps {
   unlockScan?: (id: string) => Promise<boolean>;
@@ -49,18 +49,26 @@ export async function POST(request: Request, deps: WebhookDeps = {}) {
       } catch (error) {
         // A paid customer whose report never unlocks costs real money and
         // trust, so this has to go somewhere besides a 500 nobody reads.
-        await logError("webhook", error, { scanId, eventType: event.type });
+        await reportMissedReport("webhook", error, { problem: "not-unlocked", scanId, checkoutId: session.id });
         return NextResponse.json({ error: `unlockScan errored for ${scanId}` }, { status: 500 });
       }
       if (!unlocked) {
         // Report failure so Stripe retries the webhook instead of treating
         // this payment as fulfilled while the scan stays locked forever.
-        await logError("webhook", new Error(`unlockScan found no matching scan`), {
+        await reportMissedReport("webhook", new Error("unlockScan found no matching scan"), {
+          problem: "not-unlocked",
           scanId,
-          eventType: event.type,
+          checkoutId: session.id,
         });
         return NextResponse.json({ error: `unlockScan failed for ${scanId}` }, { status: 500 });
       }
+    } else if (!scanId && session.payment_status !== "unpaid") {
+      // Every checkout we create names its scan, so this shouldn't happen.
+      // Retrying can't fix it, so accept the event and tell a person.
+      await reportMissedReport("webhook", new Error("paid checkout names no scan"), {
+        problem: "no-scan",
+        checkoutId: session.id,
+      });
     }
   }
 

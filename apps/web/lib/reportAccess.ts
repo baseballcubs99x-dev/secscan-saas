@@ -1,6 +1,7 @@
 import type { ScanReport } from "@secscan/shared/types";
 import { verifyOwnership } from "@secscan/scanner";
 import type { OwnershipResult } from "@secscan/scanner";
+import { reportMissedReport } from "./missedReportAlert";
 import { getScan, recordOwnershipVerified } from "./store";
 import { getUserIdFromRequest } from "./supabase";
 
@@ -77,7 +78,7 @@ export async function getUnlockedReport(
     // Misconfiguration (e.g. SCANNER_OWNERSHIP_SECRET unset) or a bad stored
     // url — never let this escape as an unhandled throw: a customer who
     // already paid would be stuck on "checking your access" forever.
-    console.error("[reportAccess] verifyOwnership failed:", error);
+    await reportMissedReport("reportAccess", error, { problem: "ownership-check-broken", scanId });
     return { status: 500, error: "Couldn't check site ownership right now. Try again in a minute." };
   }
 
